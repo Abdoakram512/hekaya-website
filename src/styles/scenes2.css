@@ -424,7 +424,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent 40%, rgba(0, 0, 0, 0.75));
+  background: linear-gradient(transparent 38%, rgba(8, 6, 12, 0.55) 62%, rgba(8, 6, 12, 0.92));
 }
 .poster__num {
   position: absolute;
