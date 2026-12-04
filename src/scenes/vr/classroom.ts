@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { url } from '../../core/assets';
+import { loadEnvironment } from '../../core/env';
 import { makeKid, makeTeacher, type Character } from './characters';
 
 /**
@@ -74,12 +74,7 @@ export function buildClassroom(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMappingExposure = 1.05;
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  new HDRLoader().load(url('hdri/empty_play_room_1k.hdr'), (hdr) => {
-    scene.environment = pmrem.fromEquirectangular(hdr).texture;
-    scene.environmentIntensity = 0.55;
-    hdr.dispose();
-  });
+  void loadEnvironment(renderer, scene, 'empty_play_room_1k', 0.55);
   scene.background = new THREE.Color(0xe9dfcf);
 
   const sun = new THREE.DirectionalLight(0xfff0d6, 3.2);

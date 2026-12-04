@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { loadEnvironment } from '../core/env';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import type { Scene } from '../core/scroll';
@@ -101,11 +101,7 @@ export function device(): Scene {
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     // Real studio light (Poly Haven, CC0) for believable reflections on the visor.
-    new HDRLoader().load(url('hdri/brown_photostudio_02_1k.hdr'), (hdr) => {
-      scene.environment = pmrem.fromEquirectangular(hdr).texture;
-      scene.environmentIntensity = 0.9;
-      hdr.dispose();
-    });
+    void loadEnvironment(renderer, scene, 'brown_photostudio_02_1k', 0.9);
 
     const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 100);
     camera.position.set(0, 0.1, 7);
