@@ -84,7 +84,7 @@ export function endCredits(): Scene {
           ${block(credits.supervisor.name, 'supervisor', 'cr-block--sup')}
           <div class="cr-small">
             ${affiliation() ? `<p>${affiliation()}</p>` : ''}
-            <p>صُنع بـ ElevenLabs · Higgsfield · Three.js · GSAP · Lenis</p>
+            <p>صُنع بـ ElevenLabs · Dreamina · Three.js · GSAP · Lenis</p>
             <p>بعض المشاهد المرئية منفّذة بالذكاء الاصطناعي، وإشارات اللغة مسجّلة ومراجَعة بشريًا.</p>
           </div>
           <p class="cr-thanks"></p>
