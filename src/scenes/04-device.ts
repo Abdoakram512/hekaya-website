@@ -130,9 +130,7 @@ export function device(): Scene {
         return;
       }
       const loader = new GLTFLoader();
-      const draco = new DRACOLoader();
-      draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
-      loader.setDRACOLoader(draco);
+      loader.setDRACOLoader(new DRACOLoader()); // decoders are bundled by three + Vite
       loader.load(url(ASSETS.device.headset), (gltf) => {
         const model = gltf.scene;
         const box = new THREE.Box3().setFromObject(model);
