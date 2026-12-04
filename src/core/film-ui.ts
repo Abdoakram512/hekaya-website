@@ -1,0 +1,247 @@
+import { gsap } from 'gsap';
+import { onVelocity, scrollToScene } from './lenis';
+import { setMuted } from './audio';
+import { setState, state } from './state';
+import { toggleReducedMotion, isReduced } from './motion';
+
+// ---------------------------------------------------------------- letterbox
+const lb = { h: 0 };
+export function initLetterbox(): void {
+  ['top', 'bottom'].forEach((side) => {
+    const d = document.createElement('div');
+    d.className = `letterbox letterbox--${side}`;
+    document.body.appendChild(d);
+  });
+}
+export const letterbox = {
+  /** ratio 2.39 = cinemascope bars on a 16:9-ish screen */
+  open(ratio = 2.39, dur = 1.2) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const target = Math.max(0, (vh - vw / ratio) / 2);
+    gsap.to(lb, {
+      h: Math.min(target, vh * 0.16),
+      duration: isReduced() ? 0 : dur,
+      ease: 'power3.inOut',
+      onUpdate: () => document.documentElement.style.setProperty('--letterbox', `${lb.h}px`),
+    });
+  },
+  close(dur = 1) {
+    gsap.to(lb, {
+      h: 0,
+      duration: isReduced() ? 0 : dur,
+      ease: 'power3.inOut',
+      onUpdate: () => document.documentElement.style.setProperty('--letterbox', `${lb.h}px`),
+    });
+  },
+};
+
+// ---------------------------------------------------------------- grain + vignette + scratches
+let grainCanvas: HTMLCanvasElement;
+let scratchesEl: HTMLElement;
+export function initGrain(): void {
+  const v = document.createElement('div');
+  v.className = 'vignette';
+  document.body.appendChild(v);
+
+  grainCanvas = document.createElement('canvas');
+  grainCanvas.className = 'grain';
+  document.body.appendChild(grainCanvas);
+  const g = grainCanvas.getContext('2d')!;
+  const resize = () => {
+    // 1/4 resolution, upscaled: cheaper and more filmic.
+    grainCanvas.width = Math.ceil(window.innerWidth / 4);
+    grainCanvas.height = Math.ceil(window.innerHeight / 4);
+  };
+  resize();
+  window.addEventListener('resize', resize);
+  let last = 0;
+  const draw = (t: number) => {
+    requestAnimationFrame(draw);
+    if (isReduced() || t - last < 1000 / 24) return; // 24fps like film
+    last = t;
+    const { width: w, height: h } = grainCanvas;
+    const img = g.createImageData(w, h);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (Math.random() * 255) | 0;
+      d[i] = d[i + 1] = d[i + 2] = n;
+      d[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  };
+  requestAnimationFrame(draw);
+
+  scratchesEl = document.createElement('div');
+  scratchesEl.className = 'scratches';
+  for (let i = 0; i < 3; i++) {
+    const s = document.createElement('i');
+    s.style.left = `${15 + Math.random() * 70}%`;
+    s.style.animationDelay = `${i * 0.3}s`;
+    scratchesEl.appendChild(s);
+  }
+  document.body.appendChild(scratchesEl);
+}
+export const grain = {
+  set(intensity: number) {
+    gsap.to(grainCanvas, { opacity: intensity, duration: 0.6 });
+  },
+};
+export const film = {
+  scratches(on: boolean) {
+    scratchesEl.classList.toggle('is-on', on && !isReduced());
+  },
+};
+
+// ---------------------------------------------------------------- VHS rewind
+export function initVhs(): void {
+  const el = document.createElement('div');
+  el.className = 'vhs';
+  el.innerHTML = '<div class="vhs__label">◀◀ REW</div>';
+  document.body.appendChild(el);
+  let off: number | undefined;
+  onVelocity((v) => {
+    if (isReduced()) return;
+    if (v < -1.5) {
+      document.body.classList.add('is-rewinding');
+      if (off) clearTimeout(off);
+      off = window.setTimeout(() => document.body.classList.remove('is-rewinding'), 200);
+    }
+  });
+}
+
+// ---------------------------------------------------------------- timeline bar
+const RUNTIME = 190; // 03:10
+let tl: { root: HTMLElement; fill: HTMLElement; head: HTMLElement; time: HTMLElement; track: HTMLElement };
+const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+export function initTimeline(): void {
+  const root = document.createElement('div');
+  root.className = 'timeline';
+  root.innerHTML = `
+    <div class="timeline__time" aria-hidden="true">00:00 / ${fmt(RUNTIME)}</div>
+    <div class="timeline__track" role="navigation" aria-label="فصول الفيلم">
+      <div class="timeline__fill"></div>
+      <div class="timeline__head"></div>
+    </div>`;
+  document.body.appendChild(root);
+  tl = {
+    root,
+    fill: root.querySelector('.timeline__fill')!,
+    head: root.querySelector('.timeline__head')!,
+    time: root.querySelector('.timeline__time')!,
+    track: root.querySelector('.timeline__track')!,
+  };
+}
+export const timeline = {
+  show(on: boolean) {
+    tl.root.classList.toggle('is-visible', on);
+  },
+  set(p: number) {
+    const pct = `${Math.min(100, Math.max(0, p * 100))}%`;
+    tl.fill.style.width = pct;
+    tl.head.style.left = pct;
+    tl.time.textContent = `${fmt(p * RUNTIME)} / ${fmt(RUNTIME)}`;
+  },
+  ticks(chapters: { id: string; title: string; at: number }[]) {
+    tl.track.querySelectorAll('.timeline__tick').forEach((t) => t.remove());
+    chapters.forEach((c) => {
+      const b = document.createElement('button');
+      b.className = 'timeline__tick';
+      b.style.left = `${c.at * 100}%`;
+      b.setAttribute('aria-label', c.title);
+      const label = document.createElement('span');
+      label.textContent = c.title;
+      b.appendChild(label);
+      b.addEventListener('click', () => scrollToScene(c.id));
+      tl.track.appendChild(b);
+    });
+  },
+};
+
+// ---------------------------------------------------------------- chapter card (scroll-scrubbed)
+export function chapterCardEl(text: string, parent: HTMLElement): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'chapter-inline';
+  el.innerHTML = `<div class="chapter-card__text"></div>`;
+  el.querySelector('.chapter-card__text')!.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+
+// ---------------------------------------------------------------- controls
+const ICONS = {
+  soundOn: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
+  soundOff: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
+  motion: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg>',
+};
+export function initControls(): void {
+  const wrap = document.createElement('div');
+  wrap.className = 'controls';
+  const sound = document.createElement('button');
+  sound.className = 'ctrl';
+  const motion = document.createElement('button');
+  motion.className = 'ctrl';
+  motion.innerHTML = ICONS.motion;
+  const sync = () => {
+    sound.innerHTML = state.soundOn ? ICONS.soundOn : ICONS.soundOff;
+    sound.setAttribute('aria-label', state.soundOn ? 'كتم الصوت' : 'تشغيل الصوت');
+    motion.setAttribute('aria-label', state.reducedMotion ? 'تشغيل الحركة الكاملة' : 'تقليل الحركة');
+    motion.setAttribute('aria-pressed', String(state.reducedMotion));
+  };
+  sound.addEventListener('click', () => {
+    setState({ soundOn: !state.soundOn });
+    setMuted(!state.soundOn);
+    sync();
+  });
+  motion.addEventListener('click', () => {
+    toggleReducedMotion();
+    sync();
+  });
+  sync();
+  wrap.append(sound, motion);
+  document.body.appendChild(wrap);
+}
+
+// ---------------------------------------------------------------- ripples: sound you can see
+export function initRipples(): void {
+  window.addEventListener('pointerdown', (e) => ripple(e.clientX, e.clientY));
+}
+export function ripple(x: number, y: number, rings = 3, color?: string): void {
+  if (isReduced()) rings = 1;
+  for (let i = 0; i < rings; i++) {
+    const r = document.createElement('div');
+    r.className = 'ripple';
+    r.style.left = `${x}px`;
+    r.style.top = `${y}px`;
+    if (color) r.style.borderColor = color;
+    document.body.appendChild(r);
+    gsap.fromTo(
+      r,
+      { scale: 1, opacity: 0.9 },
+      { scale: 9, opacity: 0, duration: 1.1, delay: i * 0.16, ease: 'power2.out', onComplete: () => r.remove() },
+    );
+  }
+}
+
+// ---------------------------------------------------------------- corner clock
+let clockEl: HTMLElement;
+export function initClock(): void {
+  clockEl = document.createElement('div');
+  clockEl.className = 'clock';
+  clockEl.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(clockEl);
+}
+export const clock = {
+  show(on: boolean) {
+    clockEl.classList.toggle('is-on', on);
+  },
+  /** returns true when the displayed second changed */
+  set(seconds: number): boolean {
+    const s = Math.floor(seconds);
+    const txt = `10:42:<b>${String(s).padStart(2, '0')}</b>`;
+    if (clockEl.innerHTML === txt) return false;
+    clockEl.innerHTML = txt;
+    return true;
+  },
+};

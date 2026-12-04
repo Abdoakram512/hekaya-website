@@ -1,0 +1,114 @@
+import type { Howl } from 'howler';
+import { exists, url } from './assets';
+import { playNarration } from './audio';
+
+export interface Cue {
+  start: number;
+  end: number;
+  text: string;
+}
+
+let line: HTMLElement;
+let raf = 0;
+let manualTimer: number | undefined;
+let currentHowl: Howl | null = null;
+
+export function initSubtitles(): void {
+  const wrap = document.createElement('div');
+  wrap.className = 'subtitles';
+  wrap.setAttribute('aria-live', 'polite');
+  line = document.createElement('div');
+  line.className = 'subtitles__line';
+  wrap.appendChild(line);
+  document.body.appendChild(wrap);
+}
+
+function show(text: string): void {
+  if (line.textContent === text && line.classList.contains('is-on')) return;
+  line.textContent = text;
+  line.classList.toggle('is-on', !!text);
+}
+
+export function clearSubtitles(): void {
+  cancelAnimationFrame(raf);
+  if (manualTimer) clearTimeout(manualTimer);
+  show('');
+}
+
+/** A subtitle without audio (silent moments, descriptions). */
+export function caption(text: string, ms = 3200): void {
+  cancelAnimationFrame(raf);
+  if (manualTimer) clearTimeout(manualTimer);
+  show(text);
+  if (ms > 0) manualTimer = window.setTimeout(() => show(''), ms);
+}
+
+/** Loads cues from JSON ({cues:[...]}) or WebVTT (edge-tts output). */
+export async function loadCues(path: string): Promise<Cue[] | null> {
+  const candidates = [path, path.replace(/\.json$/, '.vtt')];
+  for (const p of candidates) {
+    if (!(await exists(p))) continue;
+    const txt = await fetch(url(p)).then((r) => r.text());
+    if (p.endsWith('.json')) return (JSON.parse(txt).cues as Cue[]) ?? null;
+    return parseVtt(txt);
+  }
+  return null;
+}
+
+function parseVtt(src: string): Cue[] {
+  const toSec = (s: string) => {
+    const parts = s.trim().replace(',', '.').split(':').map(Number);
+    return parts.reduce((acc, n) => acc * 60 + n, 0);
+  };
+  const cues: Cue[] = [];
+  for (const block of src.split(/\r?\n\r?\n/)) {
+    const m = block.match(/([\d:.,]+)\s*-->\s*([\d:.,]+)[^\n]*\n([\s\S]+)/);
+    if (m) cues.push({ start: toSec(m[1]), end: toSec(m[2]), text: m[3].trim() });
+  }
+  return cues;
+}
+
+/**
+ * Narration with synced subtitles.
+ * If the audio file exists, cues follow its playback time.
+ * Otherwise fallback cues play on a timer so the text still reads at speaking pace.
+ */
+export async function narrate(audioPath: string, subsPath: string, fallback: Cue[]): Promise<void> {
+  stopNarration();
+  const howl = await playNarration(audioPath);
+  const cues = (await loadCues(subsPath)) ?? fallback;
+  currentHowl = howl;
+  const t0 = performance.now();
+  const tick = () => {
+    const t = howl ? (howl.seek() as number) : (performance.now() - t0) / 1000;
+    const cue = cues.find((c) => t >= c.start && t < c.end);
+    show(cue ? cue.text : '');
+    const last = cues[cues.length - 1];
+    if (t < (last?.end ?? 0) + 0.2) raf = requestAnimationFrame(tick);
+    else show('');
+  };
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(tick);
+}
+
+export function stopNarration(): void {
+  cancelAnimationFrame(raf);
+  if (currentHowl) {
+    currentHowl.fade(currentHowl.volume() as number, 0, 250);
+    const h = currentHowl;
+    setTimeout(() => h.unload(), 300);
+    currentHowl = null;
+  }
+  show('');
+}
+
+/** Builds evenly-paced cues from sentences (approx. 13 chars/second for Egyptian Arabic narration). */
+export function paced(lines: string[], startAt = 0): Cue[] {
+  let t = startAt;
+  return lines.map((text) => {
+    const d = Math.max(1.6, text.length / 13);
+    const cue = { start: t, end: t + d, text };
+    t += d + 0.25;
+    return cue;
+  });
+}

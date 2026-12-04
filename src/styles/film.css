@@ -1,0 +1,354 @@
+/* ===== Letterbox ===== */
+.letterbox {
+  position: fixed;
+  inset-inline: 0;
+  height: var(--letterbox);
+  background: #000;
+  z-index: var(--z-film);
+  pointer-events: none;
+}
+.letterbox--top {
+  top: 0;
+}
+.letterbox--bottom {
+  bottom: 0;
+}
+
+/* ===== Grain / vignette / scratches ===== */
+.grain {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: calc(var(--z-film) - 1);
+  pointer-events: none;
+  mix-blend-mode: overlay;
+  opacity: 0.09;
+  image-rendering: pixelated;
+}
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-film) - 2);
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+.scratches {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-film) - 1);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.scratches.is-on {
+  opacity: 1;
+}
+.scratches i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.35);
+  animation: scratch 0.9s steps(3) infinite;
+}
+@keyframes scratch {
+  0% {
+    transform: translateX(0);
+    opacity: 0.8;
+  }
+  50% {
+    transform: translateX(6px);
+    opacity: 0.2;
+  }
+  100% {
+    transform: translateX(-4px);
+    opacity: 0.6;
+  }
+}
+
+/* ===== VHS rewind ===== */
+.vhs {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-film) + 1);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.06) 0 2px,
+    transparent 2px 5px
+  );
+}
+.vhs::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 18%;
+  top: 30%;
+  background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.12), transparent);
+  animation: tracking 0.6s linear infinite;
+}
+.vhs__label {
+  position: absolute;
+  top: calc(var(--letterbox) + 1.2rem);
+  left: 1.4rem;
+  font: 600 22px var(--font-mono);
+  color: #fff;
+  text-shadow: 2px 0 rgba(255, 0, 80, 0.7), -2px 0 rgba(0, 220, 255, 0.7);
+  direction: ltr;
+}
+body.is-rewinding .vhs {
+  opacity: 1;
+}
+body.is-rewinding #app {
+  filter: saturate(1.4) contrast(1.1);
+}
+@keyframes tracking {
+  from {
+    transform: translateY(-120%);
+  }
+  to {
+    transform: translateY(420%);
+  }
+}
+
+/* ===== Timeline bar ===== */
+.timeline {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: var(--z-ui);
+  padding: 0 1.4rem 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  direction: ltr;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s var(--ease-film);
+}
+.timeline.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.timeline__time {
+  font: 12px var(--font-mono);
+  color: var(--cream-dim);
+  white-space: nowrap;
+  min-width: 96px;
+}
+.timeline__track {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  background: rgba(247, 227, 181, 0.18);
+  border-radius: 3px;
+}
+.timeline__fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 0;
+  background: var(--gold);
+  border-radius: 3px;
+}
+.timeline__head {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--gold);
+  transform: translate(-50%, -50%);
+  left: 0;
+  box-shadow: 0 0 0 4px rgba(242, 181, 68, 0.18);
+}
+.timeline__tick {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.timeline__tick::after {
+  content: "";
+  position: absolute;
+  inset: 4px 6px;
+  background: rgba(247, 227, 181, 0.6);
+  border-radius: 1px;
+}
+.timeline__tick span {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 12px var(--font-body);
+  direction: rtl;
+  color: var(--cream);
+  background: rgba(11, 10, 18, 0.9);
+  border: 1px solid rgba(242, 181, 68, 0.35);
+  padding: 3px 8px;
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.timeline__tick:hover span,
+.timeline__tick:focus-visible span {
+  opacity: 1;
+}
+
+/* ===== Subtitles ===== */
+.subtitles {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(var(--letterbox) + 3.2rem);
+  z-index: var(--z-ui);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  padding: 0 1rem;
+}
+.subtitles__line {
+  max-width: min(760px, 92vw);
+  font: 400 clamp(16px, 1.6vw, 21px) / 1.6 var(--font-body);
+  color: var(--cream);
+  background: rgba(0, 0, 0, 0.62);
+  padding: 0.35rem 0.9rem;
+  border-radius: 6px;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+.subtitles__line.is-on {
+  opacity: 1;
+  transform: none;
+}
+
+/* ===== Chapter card ===== */
+.chapter-card {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-film) - 3);
+  display: grid;
+  place-items: center;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+.chapter-card__text {
+  font: 500 clamp(28px, 4.4vw, 60px) / 1.4 var(--font-title);
+  color: var(--cream);
+  text-align: center;
+  padding: 0 1.5rem;
+}
+
+/* ===== Controls ===== */
+.controls {
+  position: fixed;
+  top: calc(var(--letterbox) + 1rem);
+  inset-inline-start: 1rem;
+  z-index: var(--z-ui);
+  display: flex;
+  gap: 0.5rem;
+}
+.ctrl {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(247, 227, 181, 0.3);
+  background: rgba(11, 10, 18, 0.55);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.ctrl:hover {
+  border-color: var(--gold);
+}
+.ctrl svg {
+  width: 18px;
+  height: 18px;
+  stroke: var(--cream);
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ctrl[aria-pressed="true"] {
+  background: rgba(242, 181, 68, 0.2);
+  border-color: var(--gold);
+}
+
+/* ===== Ripples (sound you can see) ===== */
+.ripple {
+  position: fixed;
+  z-index: calc(var(--z-ui) + 1);
+  pointer-events: none;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 1.5px solid var(--gold);
+  border-radius: 50%;
+}
+
+/* ===== Corner clock ===== */
+.clock {
+  position: fixed;
+  top: calc(var(--letterbox) + 1.1rem);
+  left: 1.3rem;
+  z-index: var(--z-ui);
+  font: 500 15px var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--cream);
+  direction: ltr;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 4px 10px;
+  border-radius: 6px;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.clock.is-on {
+  opacity: 1;
+}
+.clock b {
+  color: var(--alarm);
+  font-weight: 600;
+}
+
+/* ===== Debug ===== */
+.debug {
+  position: fixed;
+  top: 4.5rem;
+  inset-inline-start: 1rem;
+  z-index: 999;
+  font: 12px/1.6 var(--font-mono);
+  direction: ltr;
+  background: rgba(0, 0, 0, 0.8);
+  color: #9cf59c;
+  padding: 8px 12px;
+  border-radius: 8px;
+  white-space: pre;
+  display: none;
+}
+.debug.is-on {
+  display: block;
+}
+
+/* ===== Reduced motion ===== */
+body.reduced .grain,
+body.reduced .scratches,
+body.reduced .vhs {
+  display: none;
+}

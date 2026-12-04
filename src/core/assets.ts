@@ -1,0 +1,106 @@
+// Every media file the film expects. Drop a file at /public/assets/<path> and it is picked up automatically.
+// Missing files never crash the page: scenes fall back to drawn illustrations or synthesized audio.
+export const ASSETS = {
+  coldOpen: {
+    classroomBg: 'img/cold-open/classroom-bg.webp',
+    kidsLayer: 'img/cold-open/kids-layer.webp',
+    mariamLayer: 'img/cold-open/mariam-layer.webp',
+    corridorDark: 'img/cold-open/corridor-dark.webp',
+    drillVideo: 'video/cold-open-drill.mp4',
+  },
+  problem: {
+    nurse: 'video/problem-nurse.mp4',
+    bell: 'video/problem-bell.mp4',
+    door: 'video/problem-door.mp4',
+  },
+  device: { headset: 'models/headset.glb' },
+  vr: { classroom360: 'img/360/classroom-360.webp' },
+  signs: {
+    title: 'signs/narrator/n02-title.webm',
+    n03: 'signs/narrator/n03.webm',
+    n04: 'signs/narrator/n04.webm',
+  },
+  audio: {
+    narration: {
+      n03: 'audio/narration/n03.mp3',
+      n04: 'audio/narration/n04.mp3',
+    },
+    sfx: {
+      leaderTick: 'audio/sfx/leader-tick.mp3',
+      projector: 'audio/sfx/projector-loop.mp3',
+      clockTick: 'audio/sfx/clock-tick.mp3',
+      alarm: 'audio/sfx/alarm.mp3',
+      titleHit: 'audio/sfx/title-hit.mp3',
+      lowSwell: 'audio/sfx/low-swell.mp3',
+      click: 'audio/sfx/click.mp3',
+    },
+    ambience: {
+      roomTone: 'audio/ambience/room-tone.mp3',
+      lowDrone: 'audio/ambience/low-drone.mp3',
+    },
+  },
+  subtitles: {
+    n03: 'subtitles/n03.json',
+    n04: 'subtitles/n04.json',
+  },
+} as const;
+
+export const url = (path: string): string => `${import.meta.env.BASE_URL}assets/${path}`;
+
+const cache = new Map<string, Promise<boolean>>();
+
+/** Resolves true if the file exists (HEAD request), false otherwise. Never rejects. */
+export function exists(path: string): Promise<boolean> {
+  if (!cache.has(path)) {
+    cache.set(
+      path,
+      fetch(url(path), { method: 'HEAD' })
+        .then((r) => r.ok && !(r.headers.get('content-type') || '').includes('text/html'))
+        .catch(() => false),
+    );
+  }
+  return cache.get(path)!;
+}
+
+/** Small dashed label that tells the team which file is still missing. */
+export function placeholderTag(path: string, parent: HTMLElement): HTMLElement {
+  const tag = document.createElement('div');
+  tag.className = 'ph-tag';
+  tag.textContent = `placeholder · ${path}`;
+  let list = parent.querySelector(':scope > .ph-list') as HTMLElement | null;
+  if (!list) {
+    list = document.createElement('div');
+    list.className = 'ph-list';
+    parent.appendChild(list);
+  }
+  list.appendChild(tag);
+  return tag;
+}
+
+/** Tries to load an image into <img>; if missing, keeps the fallback element visible and tags it. */
+export async function mediaImage(path: string, img: HTMLImageElement, fallback: Element | null, stage: HTMLElement) {
+  if (await exists(path)) {
+    img.src = url(path);
+    img.hidden = false;
+    fallback?.remove();
+  } else {
+    img.remove();
+    placeholderTag(path, stage);
+  }
+}
+
+/** Same for a scroll-scrubbed video. Returns the element if present. */
+export async function mediaVideo(path: string, stage: HTMLElement, className: string): Promise<HTMLVideoElement | null> {
+  if (!(await exists(path))) {
+    placeholderTag(path, stage);
+    return null;
+  }
+  const v = document.createElement('video');
+  v.className = className;
+  v.src = url(path);
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  stage.prepend(v);
+  return v;
+}
