@@ -114,7 +114,7 @@ export function endCredits(): Scene {
     enter() {
       letterbox.close(1);
       grain.set(0.05);
-      if (!music) music = play(ASSETS.audio.music.credits, 'lowDrone', { channel: 'music', loop: true, volume: 0.5 });
+      if (!music) music = play(ASSETS.audio.music.credits, 'pad', { channel: 'music', loop: true, volume: 0.5 });
       // visitor name inserted with textContent only
       thanks.textContent = state.visitorName
         ? `وشكر خاص لـ ${state.visitorName}، لأنه شاف الحكاية للآخر.`

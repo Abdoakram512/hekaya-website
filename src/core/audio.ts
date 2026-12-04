@@ -20,7 +20,8 @@ export type SynthId =
   | 'click'
   | 'roomTone'
   | 'lowDrone'
-  | 'chime';
+  | 'chime'
+  | 'pad';
 
 export interface Handle {
   stop(fadeMs?: number): void;
@@ -248,6 +249,46 @@ function playSynth(id: SynthId, vol: number, loop: boolean, onEnd: () => void): 
         o.start(t + i * 0.08);
         o.stop(t + 2);
       });
+      break;
+    }
+    case 'pad': {
+      // Soft piano-like arpeggio over a warm pad (C – Am – F – G), looping every 16s.
+      const chords = [
+        [261.6, 329.6, 392.0],
+        [220.0, 261.6, 329.6],
+        [174.6, 220.0, 261.6],
+        [196.0, 246.9, 293.7],
+      ];
+      const bar = 4;
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2200;
+      lp.connect(out);
+      for (let rep = 0; rep < 8; rep++)
+        chords.forEach((ch, ci) => {
+          const t0 = t + (rep * 4 + ci) * bar;
+          const pad = c.createGain();
+          pad.gain.setValueAtTime(0, t0);
+          pad.gain.linearRampToValueAtTime(0.05, t0 + 1.2);
+          pad.gain.linearRampToValueAtTime(0, t0 + bar + 0.6);
+          pad.connect(lp);
+          ch.forEach((f) => {
+            const o = osc('sine', f / 2, pad);
+            o.start(t0);
+            o.stop(t0 + bar + 0.7);
+          });
+          [0, 1, 2, 1].forEach((k, i) => {
+            const g = c.createGain();
+            const ti = t0 + i * 1;
+            g.gain.setValueAtTime(0, ti);
+            g.gain.linearRampToValueAtTime(0.09, ti + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, ti + 1.8);
+            g.connect(lp);
+            const o = osc('triangle', ch[k] * 2, g);
+            o.start(ti);
+            o.stop(ti + 1.9);
+          });
+        });
       break;
     }
     case 'titleHit': {
