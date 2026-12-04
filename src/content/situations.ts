@@ -95,7 +95,7 @@ export const situations: Situation[] = [
   },
 ];
 
-/** Sign quiz: 3 words; option videos live in signs/quiz/q<n>-<a|b|c>.webm */
+/** Sign quiz: 3 words; the option clips are signs/words/{help,dont-understand,play}.webm (layout in core/assets.ts). */
 export const quiz = [
   { word: 'ساعدني', correct: 'a' },
   { word: 'مش فاهم', correct: 'b' },

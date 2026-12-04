@@ -1,5 +1,12 @@
 // Every media file the film expects. Drop a file at /public/assets/<path> and it is picked up automatically.
 // Missing files never crash the page: scenes fall back to drawn illustrations or synthesized audio.
+/** Which word sign each quiz option (a, b, c) shows. Correct answers: q1 a, q2 b, q3 c (see content/situations.ts). */
+export const QUIZ_LAYOUT = [
+  { a: 'help', b: 'play', c: 'dont-understand' },
+  { a: 'play', b: 'dont-understand', c: 'help' },
+  { a: 'dont-understand', b: 'help', c: 'play' },
+] as const;
+
 export const ASSETS = {
   coldOpen: {
     classroomBg: 'img/cold-open/classroom-bg.webp',
@@ -26,7 +33,10 @@ export const ASSETS = {
     poster: (n: number) => `img/posters/s${String(n).padStart(2, '0')}.webp`,
     storyboard: (n: number, f: number) => `img/storyboard/s${String(n).padStart(2, '0')}-${f}.webp`,
   },
-  quiz: { sign: (q: number, o: string) => `signs/quiz/q${q}-${o}.webm` },
+  /** Each quiz option shows one of three word signs, so only three clips need recording. */
+  quiz: {
+    sign: (q: number, o: string) => `signs/words/${QUIZ_LAYOUT[q - 1][o as 'a' | 'b' | 'c']}.webm`,
+  },
   team: {
     signName: (slug: string) => `signs/names/${slug}.webm`,
     portrait: (slug: string) => `img/team/${slug}.webp`,
@@ -37,6 +47,8 @@ export const ASSETS = {
     title: 'signs/narrator/n02-title.webm',
     n03: 'signs/narrator/n03.webm',
     n04: 'signs/narrator/n04.webm',
+    n06: 'signs/narrator/n06.webm',
+    n09: 'signs/narrator/n09.webm',
     bravo: 'signs/narrator/bravo.webm',
     again: 'signs/narrator/again.webm',
   },

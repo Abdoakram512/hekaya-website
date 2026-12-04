@@ -25,6 +25,7 @@ export function initSignNarrator(): void {
 }
 
 export const signNarrator = {
+  current: () => currentClip,
   async play(path: string, opts: { scrub?: boolean } = {}) {
     scrub = !!opts.scrub;
     panel.classList.add('is-on');

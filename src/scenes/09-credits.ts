@@ -136,7 +136,9 @@ export function endCredits(): Scene {
       if (p > 0.02 && !narrated) {
         narrated = true;
         void narrate(ASSETS.audio.narration.n09, ASSETS.subtitles.n09, paced(['والحكاية دي… ليها أبطال.'], 0.2));
+        void signNarrator.play(ASSETS.signs.n09);
       }
+      if (p > 0.12 && signNarrator.current() === ASSETS.signs.n09) signNarrator.hide();
       const mid = innerHeight / 2;
       blocks.forEach((b) => {
         const r = b.getBoundingClientRect();

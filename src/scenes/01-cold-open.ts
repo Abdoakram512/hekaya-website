@@ -210,7 +210,11 @@ export function coldOpen(): Scene {
       gsap.set(red, { opacity: p >= 0.3 && p < 0.8 ? 1 : 0 });
       stage.classList.toggle('is-alarm', p >= 0.3 && p < 0.8);
       gsap.set(kids, { x: `${-drillK * 38}%`, opacity: 1 - drillK * 0.85 });
-      if (drill?.duration) drill.currentTime = drillK * drill.duration;
+      // the generated drill clip (children line up and leave) plays over the room; Mariam's layer stays on top
+      if (drill) {
+        gsap.set(drill, { opacity: p >= 0.29 && p < 0.95 ? range(p, 0.29, 0.31) : 0 });
+        if (drill.duration) drill.currentTime = range(p, 0.3, 0.45) * (drill.duration - 0.05);
+      }
       if (crossed(p, 0.3)) {
         alarm = play(ASSETS.audio.sfx.alarm, 'alarm', { loop: true, volume: 0.9 });
         caption('تدريب طوارئ… الكل بيقف في صف ورا المعلمة.', 3200);

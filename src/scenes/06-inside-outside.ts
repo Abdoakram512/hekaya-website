@@ -2,6 +2,7 @@ import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
 import { range, isPassing } from '../core/scroll';
 import { ASSETS, mediaVideo } from '../core/assets';
+import { signNarrator } from '../core/sign-narrator';
 import { play } from '../core/audio';
 import { caption, narrate, paced, stopNarration } from '../core/subtitles';
 import { letterbox, ripple } from '../core/film-ui';
@@ -187,6 +188,7 @@ export function insideOutside(): Scene {
     },
     leave() {
       stopNarration();
+      signNarrator.hide();
       narrated = false;
     },
     update(p) {
@@ -260,10 +262,12 @@ export function insideOutside(): Scene {
       if (p >= B.done && !narrated) {
         narrated = true;
         void narrate(ASSETS.audio.narration.n06, ASSETS.subtitles.n06, paced(N06, 0.2));
+        void signNarrator.play(ASSETS.signs.n06);
       }
       if (p < B.done && narrated) {
         narrated = false;
         stopNarration();
+        signNarrator.hide();
       }
       lastP = p;
     },

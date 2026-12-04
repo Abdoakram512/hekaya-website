@@ -49,10 +49,10 @@ export function resolution(): Scene {
       stage.classList.add('co', 'rs');
       stage.innerHTML = `
         <div class="co-world rs-world">
-          <div class="layer co-bg">${classroomBg}</div>
-          <div class="layer co-kids">${kidsLayer}</div>
+          <div class="layer co-bg"><img alt="" hidden />${classroomBg}</div>
+          <div class="layer co-kids"><img alt="" hidden />${kidsLayer}</div>
           <div class="co-red rs-light" aria-hidden="true"></div>
-          <div class="layer co-mariam">${mariamLayer}<span class="rs-notice">!</span></div>
+          <div class="layer co-mariam"><img alt="" hidden />${mariamLayer}<span class="rs-notice">!</span></div>
         </div>
         <div class="layer rs-yard"><img alt="" hidden />${assemblyYard}</div>
         <div class="found-ring rs-ring" aria-hidden="true"></div>
@@ -73,6 +73,11 @@ export function resolution(): Scene {
       oldLine = stage.querySelector('.rs-old')!;
       newLine = stage.querySelector('.rs-new')!;
       void mediaImage(ASSETS.resolution.yard, yard.querySelector('img')!, yard.querySelector('svg'), stage);
+      // same classroom art as the cold open, so the callback reads as the same moment
+      const bgEl = stage.querySelector('.co-bg') as HTMLElement;
+      void mediaImage(ASSETS.coldOpen.classroomBg, bgEl.querySelector('img')!, bgEl.querySelector('svg'), stage);
+      void mediaImage(ASSETS.coldOpen.kidsLayer, kids.querySelector('img')!, kids.querySelector('svg'), stage);
+      void mediaImage(ASSETS.coldOpen.mariamLayer, mariam.querySelector('img')!, mariam.querySelector('svg'), stage);
       void mediaVideo(ASSETS.resolution.video, world, 'layer co-drill').then((v) => (video = v));
     },
     enter() {
@@ -123,7 +128,12 @@ export function resolution(): Scene {
       gsap.set(mariam, { x: `${-walk * 62}%`, y: -walk * 30 });
       gsap.set(world, { x: `${walk * 8}%`, scale: 1.04 });
       if (crossed(0.28)) caption('شافت علامة الخروج… ومشيت مع الصف.', 2800);
-      if (video?.duration) video.currentTime = range(p, 0.1, 0.45) * video.duration;
+      // the generated clip (Mariam stands up and joins the line) takes over the walk
+      if (video) {
+        const on = p >= 0.25 && p < 0.46;
+        gsap.set(video, { opacity: on ? range(p, 0.25, 0.27) : 0 });
+        if (video.duration) video.currentTime = range(p, 0.26, 0.45) * (video.duration - 0.05);
+      }
 
       // assembly point
       const atYard = range(p, 0.45, 0.5);

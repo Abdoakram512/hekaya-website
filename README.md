@@ -56,3 +56,19 @@ Import للـrepo من Vercel → Framework: Vite → Build: `npm run build` →
 - **Credits**: temporary student names in `src/content/credits.ts`; supervisor «الدكتور عطية محمد». Fill `faculty` / `university` to show them in the opening card.
 
 Lighthouse (local preview): mobile — performance 89, accessibility 100, best practices 100, SEO 100 (after robots.txt); desktop — performance 99.
+
+## Sign-language clips: recording studio
+
+Open **`/record.html`** (e.g. `http://localhost:5173/record.html`, or on the deployed site). It lists every sign clip the film uses and whether it already exists. For each one:
+
+1. It shows the exact Arabic line to sign (a teleprompter), and for narration clips it can play the voice-over so the signer keeps the same timing (scrubbed clips follow the scroll).
+2. A head-and-body guide frames the shot; the recording is cropped to **720×960 (3:4)**, the same shape as the sign panel.
+3. 3·2·1 countdown, record (Space bar to start/stop), review, then **نزّل الملف** downloads it with the right name. Put it in the folder shown (`public/assets/signs/...`) and the site picks it up.
+
+The quiz now needs only three word clips (`signs/words/help|dont-understand|play.webm`); which option shows which word is set in `QUIZ_LAYOUT` (`src/core/assets.ts`).
+
+Signs are never generated or drawn by code or AI: every clip must be a real Egyptian Sign Language recording, checked by a Deaf signer or a certified interpreter.
+
+## Generated images and videos
+
+Scene art, posters, storyboards and short cinematic clips were generated with Dreamina (Seedream 5.5 for images, Seedance for video) on the team's Dreamina account, then converted to WebP/MP4. Cut-out layers (kids, Mariam) had their backgrounds removed locally with `rembg`. Scroll-scrubbed MP4s are encoded with short keyframe intervals so seeking stays smooth.
