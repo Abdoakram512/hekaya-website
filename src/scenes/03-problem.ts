@@ -1,7 +1,7 @@
 import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
-import { ASSETS, mediaVideo } from '../core/assets';
+import { ASSETS, mediaVideo, stillOver } from '../core/assets';
 import { play, type Handle } from '../core/audio';
 import { caption, narrate, paced, stopNarration } from '../core/subtitles';
 import { film, letterbox, ripple, timeline } from '../core/film-ui';
@@ -64,7 +64,10 @@ export function problem(): Scene {
       card = stage.querySelector('.pr-card')!;
       shots = [...stage.querySelectorAll<HTMLElement>('.pr-shot')];
       finalLine = stage.querySelector('.pr-final')!;
-      SHOTS.forEach((s, i) => void mediaVideo(s.video, shots[i], 'pr-video').then((v) => (videos[i] = v)));
+      SHOTS.forEach((s, i) => {
+        void stillOver(ASSETS.stills[s.key as 'nurse' | 'bell' | 'door'], shots[i], 'pr-still');
+        void mediaVideo(s.video, shots[i], 'pr-video').then((v) => (videos[i] = v));
+      });
     },
     enter() {
       letterbox.open(2.39);

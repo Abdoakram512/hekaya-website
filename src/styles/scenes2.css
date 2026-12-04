@@ -937,3 +937,15 @@
     inset: 18vh 5vw;
   }
 }
+
+.io-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.5s;
+}
+.io-video {
+  z-index: 1;
+}

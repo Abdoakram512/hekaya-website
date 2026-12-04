@@ -1,7 +1,7 @@
 import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
 import { range, isPassing } from '../core/scroll';
-import { ASSETS, mediaVideo } from '../core/assets';
+import { ASSETS, mediaVideo, stillOver } from '../core/assets';
 import { signNarrator } from '../core/sign-narrator';
 import { play } from '../core/audio';
 import { caption, narrate, paced, stopNarration } from '../core/subtitles';
@@ -27,6 +27,8 @@ export function insideOutside(): Scene {
   let lensFrame: HTMLElement;
   let realRoom: HTMLElement;
   let svgRoot: HTMLElement;
+  let still: HTMLImageElement | null = null;
+  let stillSolution: HTMLImageElement | null = null;
   let video: HTMLVideoElement | null = null;
   let solutionVideo: HTMLVideoElement | null = null;
   let status: HTMLElement;
@@ -180,6 +182,8 @@ export function insideOutside(): Scene {
         b.addEventListener('click', () => choose(b.dataset.id!, b)),
       );
 
+      void stillOver(ASSETS.stills.nour, svgRoot, 'io-still').then((i) => (still = i));
+      void stillOver(ASSETS.stills.nourSolution, svgRoot, 'io-still').then((i) => (stillSolution = i));
       void mediaVideo(ASSETS.scenario.nour, svgRoot, 'io-video').then((v) => (video = v));
       void mediaVideo(ASSETS.scenario.nourSolution, svgRoot, 'io-video').then((v) => (solutionVideo = v));
     },
@@ -249,6 +253,8 @@ export function insideOutside(): Scene {
       if (v?.duration) v.currentTime = (solution ? range(p, B.solution, B.done) : problemK) * v.duration;
       if (video) video.style.opacity = solution ? '0' : '1';
       if (solutionVideo) solutionVideo.style.opacity = solution ? '1' : '0';
+      if (still) still.style.opacity = solution && stillSolution ? '0' : '1';
+      if (stillSolution) stillSolution.style.opacity = solution ? '1' : '0';
       svgRoot.style.filter = paused ? 'grayscale(0.6) brightness(0.8)' : 'none';
 
       // ---- take the headset off (lens closes, real room + cards) and put it back on

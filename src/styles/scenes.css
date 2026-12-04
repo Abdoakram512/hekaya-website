@@ -710,3 +710,15 @@ body.reduced .pr-shot--nurse #bubble {
   z-index: 3;
   opacity: 0;
 }
+
+/* Realistic stills over the drawn stand-ins; generated clips (when present) play above them. */
+.pr-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pr-video {
+  z-index: 2;
+}

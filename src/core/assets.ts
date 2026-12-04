@@ -15,6 +15,14 @@ export const ASSETS = {
     corridorDark: 'img/cold-open/corridor-dark.webp',
     drillVideo: 'video/cold-open-drill.mp4',
   },
+  /** Still key frames (Dreamina) shown until / under the generated clips. */
+  stills: {
+    nurse: 'img/storyboard/s10-2.webp',
+    bell: 'img/keyframes/bell.webp',
+    door: 'img/keyframes/door.webp',
+    nour: 'img/keyframes/nour.webp',
+    nourSolution: 'img/keyframes/nour-solution.webp',
+  },
   problem: {
     nurse: 'video/problem-nurse.mp4',
     bell: 'video/problem-bell.mp4',
@@ -141,6 +149,18 @@ export async function mediaImage(path: string, img: HTMLImageElement, fallback: 
     img.remove();
     placeholderTag(path, stage);
   }
+}
+
+/** Lays a realistic still over a drawn stand-in (the drawing stays underneath as a fallback). */
+export async function stillOver(path: string, stage: HTMLElement, className: string): Promise<HTMLImageElement | null> {
+  if (!(await exists(path))) return null;
+  const img = document.createElement('img');
+  img.className = className;
+  img.alt = '';
+  img.decoding = 'async';
+  img.src = url(path);
+  stage.appendChild(img);
+  return img;
 }
 
 /** Same for a scroll-scrubbed video. Returns the element if present. */
