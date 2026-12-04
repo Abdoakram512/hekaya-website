@@ -1,0 +1,11 @@
+{
+ "audio": "audio/narration/n09.mp3",
+ "voice": "ElevenLabs · Alice (Egyptian Arabic) · eleven_v4",
+ "cues": [
+  {
+   "start": 0.16,
+   "end": 2.91,
+   "text": "والحكاية دي… ليها أبطال."
+  }
+ ]
+}
