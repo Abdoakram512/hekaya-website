@@ -14,16 +14,38 @@ export const ASSETS = {
     door: 'video/problem-door.mp4',
   },
   device: { headset: 'models/headset.glb' },
+  scenario: {
+    nour: 'video/scenario-nour.mp4',
+    nourSolution: 'video/scenario-nour-solution.mp4',
+  },
+  resolution: {
+    video: 'video/resolution-mariam.mp4',
+    yard: 'img/resolution/assembly-yard.webp',
+  },
+  library: {
+    poster: (n: number) => `img/posters/s${String(n).padStart(2, '0')}.webp`,
+    storyboard: (n: number, f: number) => `img/storyboard/s${String(n).padStart(2, '0')}-${f}.webp`,
+  },
+  quiz: { sign: (q: number, o: string) => `signs/quiz/q${q}-${o}.webm` },
+  team: {
+    signName: (slug: string) => `signs/names/${slug}.webm`,
+    portrait: (slug: string) => `img/team/${slug}.webp`,
+  },
+  postCredits: 'video/post-credits.mp4',
   vr: { classroom360: 'img/360/classroom-360.webp' },
   signs: {
     title: 'signs/narrator/n02-title.webm',
     n03: 'signs/narrator/n03.webm',
     n04: 'signs/narrator/n04.webm',
+    bravo: 'signs/narrator/bravo.webm',
+    again: 'signs/narrator/again.webm',
   },
   audio: {
     narration: {
       n03: 'audio/narration/n03.mp3',
       n04: 'audio/narration/n04.mp3',
+      n06: 'audio/narration/n06.mp3',
+      n09: 'audio/narration/n09.mp3',
     },
     sfx: {
       leaderTick: 'audio/sfx/leader-tick.mp3',
@@ -38,10 +60,13 @@ export const ASSETS = {
       roomTone: 'audio/ambience/room-tone.mp3',
       lowDrone: 'audio/ambience/low-drone.mp3',
     },
+    music: { credits: 'audio/music/credits-theme.mp3' },
   },
   subtitles: {
     n03: 'subtitles/n03.json',
     n04: 'subtitles/n04.json',
+    n06: 'subtitles/n06.json',
+    n09: 'subtitles/n09.json',
   },
 } as const;
 

@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
-import { range } from '../core/scroll';
+import { range, isPassing } from '../core/scroll';
 import { ASSETS, mediaImage, mediaVideo } from '../core/assets';
 import { play, silence, restore, type Handle } from '../core/audio';
 import { caption, clearSubtitles } from '../core/subtitles';
@@ -246,7 +246,7 @@ export function coldOpen(): Scene {
       // ---- Beat 5: dark + flashlight
       const darkK = found ? 1 - range(p, 0.74, 0.8) : range(p, 0.6, 0.64);
       gsap.set(dark, { opacity: p >= 0.6 && p < 0.8 ? darkK : 0 });
-      if (p >= 0.66 && p < 0.8 && !found && lastP < p) startGate();
+      if (p >= 0.66 && p < 0.8 && !found && lastP < p && !isPassing()) startGate();
       gsap.set(ring, { opacity: found && p >= 0.6 && p < 0.8 ? 1 : 0 });
 
       // ---- Beat 6: freeze frame
@@ -257,7 +257,7 @@ export function coldOpen(): Scene {
       freezeText.textContent = p >= 0.82 && p < 0.95 ? FREEZE_TEXT.slice(0, ft) : '';
       grain.set(p >= 0.8 ? 0.2 : 0.12);
       if (crossed(p, 0.8)) clearSubtitles();
-      if (crossed(p, 0.88) && !froze) {
+      if (crossed(p, 0.88) && !froze && !isPassing()) {
         froze = true;
         void pauseScroll(2200);
       }

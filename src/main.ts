@@ -2,6 +2,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/film.css';
 import './styles/scenes.css';
+import './styles/scenes2.css';
 
 import { initLenis } from './core/lenis';
 import { initMotion } from './core/motion';
@@ -17,7 +18,11 @@ import { title } from './scenes/02-title';
 import { problem } from './scenes/03-problem';
 import { device } from './scenes/04-device';
 import { insideVr } from './scenes/05-inside-vr';
-import { toBeContinued } from './scenes/99-to-be-continued';
+import { insideOutside } from './scenes/06-inside-outside';
+import { resolution } from './scenes/07-resolution';
+import { library } from './scenes/08-library';
+import { signQuiz } from './scenes/08b-quiz';
+import { endCredits, postCredits } from './scenes/09-credits';
 
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.scrollTo(0, 0);
@@ -36,7 +41,19 @@ initClock();
 initDebug();
 
 const app = document.getElementById('app')!;
-new SceneManager(app).add(coldOpen(), title(), problem(), device(), insideVr(), toBeContinued()).mount();
+new SceneManager(app).add(
+  coldOpen(),
+  title(),
+  problem(),
+  device(),
+  insideVr(),
+  insideOutside(),
+  resolution(),
+  library(),
+  signQuiz(),
+  endCredits(),
+  postCredits(),
+).mount();
 
 // ?skip jumps past the intro overlay (handy while developing).
 if (!new URLSearchParams(location.search).has('skip')) void runLeader();

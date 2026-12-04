@@ -17,6 +17,10 @@ export interface Scene {
   preload?(): Promise<void> | void;
 }
 
+/** True while a scene is being updated only because the scroll jumped past it. Side effects (sound, captions) skip. */
+let passing = false;
+export const isPassing = (): boolean => passing;
+
 export class SceneManager {
   private scenes: Scene[] = [];
   private filmStart = 0;
@@ -50,7 +54,11 @@ export class SceneManager {
         trigger: section,
         start: 'top top',
         end: 'bottom bottom',
-        onUpdate: (self) => scene.update?.(self.progress, self.direction),
+        onUpdate: (self) => {
+          passing = !self.isActive;
+          scene.update?.(self.progress, self.direction);
+          passing = false;
+        },
         onToggle: (self) => {
           if (self.isActive) {
             setState({ currentScene: scene.id });

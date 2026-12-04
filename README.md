@@ -9,7 +9,7 @@ npm run dev      # http://localhost:5173  (أضف ?skip لتخطّي المقد�
 npm run build    # الناتج في dist/
 ```
 
-## اللي اتبنى (المراحل 1–5)
+## المشاهد
 | المشهد | الملف |
 | --- | --- |
 | المقدمة: العدّ التنازلي، التحذير، اسم الزائر | `src/scenes/00-leader.ts` |
@@ -18,7 +18,11 @@ npm run build    # الناتج في dist/
 | «قبلها بـ٣ شهور» ومونتاج المشكلة | `src/scenes/03-problem.ts` |
 | نظارة الـVR بـ3D و«البس النظارة» | `src/scenes/04-device.ts` |
 | جوه الواقع الافتراضي: 360، نقاط بالنظر، الجيروسكوب، Cardboard، WebXR | `src/scenes/05-inside-vr.ts` |
-| بطاقة «يتبع…» مؤقتة لحد المراحل 6–8 | `src/scenes/99-to-be-continued.ts` |
+| جوه النظارة وبرّها: لوحة الأخصائي، كروت الاختيار | `src/scenes/06-inside-outside.ts` |
+| مريم بعد التدريب: نفس اللحظة بنهاية آمنة | `src/scenes/07-resolution.ts` |
+| مكتبة الـ١٥ موقف + التريلرات | `src/scenes/08-library.ts` |
+| اختبار الإشارات + الملصقات | `src/scenes/08b-quiz.ts` |
+| تترات النهاية بإشارات الأسماء + مشهد ما بعد التترات | `src/scenes/09-credits.ts` |
 
 الأنظمة المشتركة في `src/core/`: Lenis + GSAP، مدير المشاهد، الصوت (Howler + أصوات بديلة مولّدة)، الترجمة (JSON أو VTT)، الشرائط السينمائية، الحبيبات، شريط الوقت، تأثير الترجيع، الراوي بلغة الإشارة.
 
@@ -31,7 +35,9 @@ npm run build    # الناتج في dist/
 - الموديل: `models/headset.glb` (Draco، أقل من 3MB)
 - الأصوات: `audio/narration/n03.mp3` … + الترجمة `subtitles/n03.json` أو `n03.vtt` (edge-tts بيطلّعها جاهزة)
 - الإشارة: `signs/narrator/*.webm` (خلفية شفافة). **ما تتولّدش بالذكاء الاصطناعي.**
-- الأسماء: `src/content/credits.ts`
+- الأسماء: `src/content/credits.ts` · المواقف والستوري بورد: `src/content/situations.ts`
+- بوسترات المواقف: `img/posters/s01.webp` … `s15.webp` · فريمات التريلر: `img/storyboard/s01-1.webp` …
+- إشارات الاختبار: `signs/quiz/q1-a.webm` … · إشارات الأسماء: `signs/names/<slug>.webm`
 
 ## النشر على Vercel
 Import للـrepo من Vercel → Framework: Vite → Build: `npm run build` → Output: `dist`.

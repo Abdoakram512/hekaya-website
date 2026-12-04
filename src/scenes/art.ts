@@ -119,3 +119,67 @@ export const doorScene = svg(`
   ${kid(420, 640, '#e8b48c', '#7bbf8e', '#3b2a1e', 1.3)}
   <g transform="translate(520 690)"><rect width="40" height="40" fill="#4f7fd1"/><rect x="44" width="40" height="40" fill="#f2b544"/><rect x="22" y="-40" width="40" height="40" fill="#e0403a"/></g>
 `);
+
+/** Scene 06: Nour wants mum to see her drawing. #nour moves, #mum-back / #mum-front swap. */
+export const nourKitchen = svg(`
+  <rect width="1600" height="900" fill="#fdf0dc"/>
+  <rect y="640" width="1600" height="260" fill="#e8d2b0"/>
+  <g fill="#f1e2c8">${Array.from({ length: 8 }, (_, i) => `<rect x="${i * 200}" y="640" width="196" height="260"/>`).join('')}</g>
+  <rect x="860" y="420" width="700" height="220" fill="#c58b55"/>
+  <rect x="840" y="400" width="740" height="30" rx="6" fill="#e9e4dc"/>
+  <rect x="900" y="150" width="300" height="200" rx="10" fill="#cfe8f3" stroke="#a0673a" stroke-width="12"/>
+  <g transform="translate(1320 360)"><circle r="34" fill="#9a9590"/><rect x="-10" y="-70" width="20" height="50" fill="#9a9590"/></g>
+  <g id="mum-back" transform="translate(1180 300)">
+    <rect x="-70" y="40" width="140" height="300" rx="50" fill="#d97aa6"/>
+    <circle cx="0" cy="0" r="58" fill="#2d1e14"/>
+  </g>
+  <g id="mum-front" transform="translate(1180 300)" opacity="0">
+    <rect x="-70" y="40" width="140" height="300" rx="50" fill="#d97aa6"/>
+    <circle cx="0" cy="0" r="58" fill="#e8b48c"/>
+    <path d="M-58 -6 Q0 -80 58 -6 Q44 -40 0 -44 Q-44 -40 -58 -6Z" fill="#2d1e14"/>
+    <circle cx="-18" cy="0" r="5" fill="#2b2230"/><circle cx="18" cy="0" r="5" fill="#2b2230"/>
+    <path d="M-16 20 Q0 34 16 20" stroke="#2b2230" stroke-width="4" fill="none" stroke-linecap="round"/>
+  </g>
+  <g id="nour" transform="translate(420 520)">
+    <rect x="-46" y="10" width="92" height="120" rx="34" fill="#f2b544"/>
+    <circle cx="0" cy="-34" r="46" fill="#f0c39e"/>
+    <path d="M-46 -38 Q0 -100 46 -38 Q34 -66 0 -70 Q-34 -66 -46 -38Z" fill="#5a3a1c"/>
+    <circle cx="-14" cy="-30" r="4" fill="#2b2230"/><circle cx="14" cy="-30" r="4" fill="#2b2230"/>
+    <path d="M-10 -12 Q0 -4 10 -12" stroke="#2b2230" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <g transform="translate(40 20) rotate(-8)">
+      <rect width="120" height="90" rx="4" fill="#fff" stroke="#e0c99a" stroke-width="3"/>
+      <path d="M20 70 L45 40 L70 70Z" fill="#e0403a"/><rect x="28" y="56" width="34" height="14" fill="#4f7fd1"/>
+      <circle cx="96" cy="22" r="12" fill="#f2b544"/>
+    </g>
+  </g>
+  <g id="cat" transform="translate(250 640)"><ellipse cx="0" cy="-20" rx="44" ry="26" fill="#f7a65b"/><circle cx="40" cy="-46" r="22" fill="#f7a65b"/><path d="M28 -64 l6 -18 l10 16z M48 -66 l10 -16 l4 18z" fill="#f7a65b"/></g>
+`);
+
+const cardSvg = (inner: string) =>
+  `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><rect width="200" height="200" rx="20" fill="#fff4df"/>${inner}</svg>`;
+export const cardWave = cardSvg(
+  `<circle cx="70" cy="70" r="22" fill="#f0c39e"/><rect x="50" y="94" width="40" height="60" rx="16" fill="#f2b544"/><circle cx="140" cy="80" r="24" fill="#e8b48c"/><rect x="118" y="106" width="44" height="64" rx="18" fill="#d97aa6"/><path d="M96 70 q10 -16 0 -32 M106 76 q18 -22 0 -46" stroke="#ba7517" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+);
+export const cardCall = cardSvg(
+  `<circle cx="100" cy="80" r="30" fill="#f0c39e"/><ellipse cx="100" cy="92" rx="10" ry="8" fill="#2b2230"/><path d="M140 70 q14 12 0 24 M152 60 q24 22 0 44 M60 70 q-14 12 0 24 M48 60 q-24 22 0 44" stroke="#4f7fd1" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="74" y="114" width="52" height="56" rx="18" fill="#f2b544"/>`,
+);
+export const cardRepeat = cardSvg(
+  `<path d="M60 90 a40 40 0 0 1 72 -24" stroke="#7f77dd" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M126 50 l12 18 l-22 4z" fill="#7f77dd"/><path d="M140 110 a40 40 0 0 1 -72 24" stroke="#7f77dd" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M74 150 l-12 -18 l22 -4z" fill="#7f77dd"/>`,
+);
+
+/** Scene 07: the assembly point in the school yard. */
+export const assemblyYard = svg(`
+  <rect width="1600" height="900" fill="#cfe8f3"/>
+  <circle cx="1350" cy="160" r="70" fill="#f6d98b"/>
+  <rect y="560" width="1600" height="340" fill="#9fc48a"/>
+  <rect x="0" y="380" width="1600" height="180" fill="#f1d9b0"/>
+  ${Array.from({ length: 9 }, (_, i) => `<rect x="${60 + i * 175}" y="420" width="90" height="100" rx="6" fill="#cfe8f3" stroke="#c58b55" stroke-width="8"/>`).join('')}
+  <g transform="translate(1000 470)"><rect x="-6" width="12" height="160" fill="#5f5e5a"/><rect x="-110" y="-80" width="220" height="80" rx="10" fill="#1d9e75"/><text x="0" y="-28" text-anchor="middle" font-family="IBM Plex Sans Arabic" font-size="34" fill="#fff">نقطة التجمع</text></g>
+  ${[0, 1, 2, 3, 4].map((i) => kid(620 + i * 130, 690, ['#e8b48c', '#c99470', '#f0c39e', '#b07d5b', '#e8b48c'][i], ['#d97aa6', '#7bbf8e', '#4f7fd1', '#f2b544', '#7f77dd'][i], '#2d1e14', 1.1)).join('')}
+  <g transform="translate(1340 610)">
+    <rect x="-50" y="20" width="100" height="190" rx="38" fill="#3f6b57"/>
+    <circle cx="0" cy="-20" r="44" fill="#e8b48c"/>
+    <path d="M-44 -24 Q0 -90 44 -24 Q34 -56 0 -60 Q-34 -56 -44 -24Z" fill="#1e1611"/>
+    <path d="M-14 -4 Q0 6 14 -4" stroke="#2b2230" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </g>
+`);

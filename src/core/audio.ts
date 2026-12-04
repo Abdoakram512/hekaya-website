@@ -1,6 +1,7 @@
 import { Howl, Howler } from 'howler';
 import { exists, url } from './assets';
 import { state } from './state';
+import { isPassing } from './scroll';
 
 /**
  * Audio engine.
@@ -92,6 +93,7 @@ interface PlayOpts {
  */
 export function play(path: string | null, synth: SynthId | null, opts: PlayOpts = {}): Handle {
   const channel = opts.channel ?? 'sfx';
+  if (isPassing()) return { channel, baseVolume: 0, stop() {}, setVolume() {} };
   const base = (opts.volume ?? 1) * channelVol[channel];
   const startVol = silenced && !opts.ignoreSilence ? 0 : base;
 

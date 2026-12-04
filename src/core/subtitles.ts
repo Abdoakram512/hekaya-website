@@ -1,6 +1,7 @@
 import type { Howl } from 'howler';
 import { exists, url } from './assets';
 import { playNarration } from './audio';
+import { isPassing } from './scroll';
 
 export interface Cue {
   start: number;
@@ -12,6 +13,7 @@ let line: HTMLElement;
 let raf = 0;
 let manualTimer: number | undefined;
 let currentHowl: Howl | null = null;
+let token = 0;
 
 export function initSubtitles(): void {
   const wrap = document.createElement('div');
@@ -37,6 +39,7 @@ export function clearSubtitles(): void {
 
 /** A subtitle without audio (silent moments, descriptions). */
 export function caption(text: string, ms = 3200): void {
+  if (isPassing()) return;
   cancelAnimationFrame(raf);
   if (manualTimer) clearTimeout(manualTimer);
   show(text);
@@ -74,9 +77,16 @@ function parseVtt(src: string): Cue[] {
  * Otherwise fallback cues play on a timer so the text still reads at speaking pace.
  */
 export async function narrate(audioPath: string, subsPath: string, fallback: Cue[]): Promise<void> {
+  if (isPassing()) return;
   stopNarration();
+  const mine = token;
   const howl = await playNarration(audioPath);
   const cues = (await loadCues(subsPath)) ?? fallback;
+  if (mine !== token) {
+    // stopped while loading: a later scene has taken over
+    howl?.unload();
+    return;
+  }
   currentHowl = howl;
   const t0 = performance.now();
   const tick = () => {
@@ -92,6 +102,7 @@ export async function narrate(audioPath: string, subsPath: string, fallback: Cue
 }
 
 export function stopNarration(): void {
+  token++;
   cancelAnimationFrame(raf);
   if (currentHowl) {
     currentHowl.fade(currentHowl.volume() as number, 0, 250);
