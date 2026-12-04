@@ -1,14 +1,14 @@
 import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
-import { ASSETS, exists, url } from '../core/assets';
+import { ASSETS, exists, setVideoSrc, url } from '../core/assets';
 import { play, stopAll, type Handle } from '../core/audio';
 import { letterbox, grain } from '../core/film-ui';
 import { signNarrator } from '../core/sign-narrator';
 import { narrate, paced, stopNarration } from '../core/subtitles';
 import { scrollToScene } from '../core/lenis';
 import { setState, state } from '../core/state';
-import { credits } from '../content/credits';
+import { affiliation, credits } from '../content/credits';
 
 const initials = (name: string) =>
   name
@@ -83,7 +83,7 @@ export function endCredits(): Scene {
           <p class="cr-under">تحت إشراف</p>
           ${block(credits.supervisor.name, 'supervisor', 'cr-block--sup')}
           <div class="cr-small">
-            <p>${credits.faculty} · ${credits.university}</p>
+            ${affiliation() ? `<p>${affiliation()}</p>` : ''}
             <p>صُنع بـ ElevenLabs · Higgsfield · Three.js · GSAP · Lenis</p>
             <p>بعض المشاهد المرئية منفّذة بالذكاء الاصطناعي، وإشارات اللغة مسجّلة ومراجَعة بشريًا.</p>
           </div>
@@ -103,7 +103,7 @@ export function endCredits(): Scene {
         const slug = b.dataset.slug!;
         const v = b.querySelector('video')!;
         if (await exists(ASSETS.team.signName(slug))) {
-          v.src = url(ASSETS.team.signName(slug));
+          void setVideoSrc(v, ASSETS.team.signName(slug));
           b.classList.add('has-video');
         } else if (await exists(ASSETS.team.portrait(slug))) {
           b.querySelector<HTMLElement>('.cr-sign')!.style.backgroundImage = `url(${url(ASSETS.team.portrait(slug))})`;
@@ -183,7 +183,7 @@ export function postCredits(): Scene {
       video = stage.querySelector('video')!;
       void exists(ASSETS.postCredits).then((ok) => {
         if (!ok) return;
-        video.src = url(ASSETS.postCredits);
+        void setVideoSrc(video, ASSETS.postCredits);
         stage.classList.add('has-video');
       });
       stage.querySelector('.pc-again')!.addEventListener('click', () => {

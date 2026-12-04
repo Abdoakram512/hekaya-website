@@ -21,7 +21,6 @@
   margin: 0;
   font: 500 15px var(--font-body);
   color: var(--gold-soft);
-  letter-spacing: 0.04em;
 }
 .io-view {
   position: relative;

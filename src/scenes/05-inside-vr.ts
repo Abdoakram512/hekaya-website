@@ -3,138 +3,31 @@ import { gsap } from 'gsap';
 import { StereoEffect } from 'three/addons/effects/StereoEffect.js';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
-import { ASSETS, exists, placeholderTag, url } from '../core/assets';
+import { ASSETS, exists, url } from '../core/assets';
 import { play } from '../core/audio';
 import { getRenderer, setView, type View } from '../core/three-stage';
 import { letterbox, ripple } from '../core/film-ui';
 import { caption } from '../core/subtitles';
 import { addSticker } from '../core/state';
 import { isReduced } from '../core/motion';
+import { buildClassroom, type Classroom } from './vr/classroom';
 
 const DEG = Math.PI / 180;
 interface Hotspot {
-  id: string;
-  yaw: number;
-  pitch: number;
+  id: 'adam' | 'schedule' | 'teacher';
   text: string;
   found: boolean;
+  /** direction from the viewer (origin) to the target, updated every frame */
+  dir: THREE.Vector3;
   plane?: THREE.Mesh;
 }
 const HOTSPOTS: Hotspot[] = [
-  { id: 'adam', yaw: -28, pitch: -12, text: 'آدم مركّز في التلوين', found: false },
-  { id: 'schedule', yaw: 46, pitch: 4, text: 'الجدول البصري: بعد الرسم… الفسحة', found: false },
-  { id: 'teacher', yaw: 104, pitch: -2, text: 'المعلمة بتشاور على الباب', found: false },
+  { id: 'adam', text: 'آدم مركّز في التلوين', found: false, dir: new THREE.Vector3(0, 0, -1) },
+  { id: 'schedule', text: 'الجدول البصري: بعد الرسم… الفسحة', found: false, dir: new THREE.Vector3(0, 0, -1) },
+  { id: 'teacher', text: 'المعلمة بتشاور على الباب', found: false, dir: new THREE.Vector3(0, 0, -1) },
 ];
-
-/** yaw 0 = straight ahead (-Z), positive = to the right. */
-const dirFrom = (yawDeg: number, pitchDeg: number) =>
-  new THREE.Vector3(Math.sin(yawDeg * DEG) * Math.cos(pitchDeg * DEG), Math.sin(pitchDeg * DEG), -Math.cos(yawDeg * DEG) * Math.cos(pitchDeg * DEG));
-
-// ------------------------------------------------------------ painted equirect stand-in
-function paintClassroom(): HTMLCanvasElement {
-  const W = 2048;
-  const H = 1024;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d')!;
-  // equirect: u = (yaw - 90°)/360 mod 1 ; v = (90° - pitch)/180
-  const X = (yaw: number) => ((((yaw - 90) / 360) % 1) + 1) % 1 * W;
-  const Y = (pitch: number) => ((90 - pitch) / 180) * H;
-
-  g.fillStyle = '#f3e6cc';
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = '#fbf3e3';
-  g.fillRect(0, 0, W, Y(35));
-  g.fillStyle = '#e7cfa2';
-  g.fillRect(0, Y(-20), W, H);
-  g.fillStyle = '#d9b98a';
-  g.fillRect(0, Y(-18), W, 12);
-  g.strokeStyle = '#d8bb88';
-  g.lineWidth = 3;
-  for (let i = 0; i < 40; i++) {
-    g.beginPath();
-    g.moveTo((i / 40) * W, Y(-20));
-    g.lineTo((i / 40) * W, H);
-    g.stroke();
-  }
-
-  const rect = (yaw: number, pitch: number, wDeg: number, hDeg: number, fill: string, r = 10) => {
-    const x = X(yaw) - (wDeg / 360) * W * 0.5;
-    const y = Y(pitch) - (hDeg / 180) * H * 0.5;
-    const w = (wDeg / 360) * W;
-    const h = (hDeg / 180) * H;
-    g.fillStyle = fill;
-    g.beginPath();
-    g.roundRect(x, y, w, h, r);
-    g.fill();
-    return { x, y, w, h };
-  };
-  const text = (s: string, yaw: number, pitch: number, size: number, color: string, font = 'IBM Plex Sans Arabic') => {
-    g.fillStyle = color;
-    g.font = `${size}px "${font}", sans-serif`;
-    g.textAlign = 'center';
-    g.direction = 'rtl';
-    g.fillText(s, X(yaw), Y(pitch));
-  };
-  const person = (yaw: number, pitch: number, s: number, skin: string, shirt: string, hair: string) => {
-    const x = X(yaw);
-    const y = Y(pitch);
-    g.fillStyle = shirt;
-    g.beginPath();
-    g.roundRect(x - 26 * s, y, 52 * s, 64 * s, 20 * s);
-    g.fill();
-    g.fillStyle = skin;
-    g.beginPath();
-    g.arc(x, y - 22 * s, 26 * s, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = hair;
-    g.beginPath();
-    g.ellipse(x, y - 36 * s, 26 * s, 14 * s, 0, Math.PI, 0);
-    g.fill();
-  };
-
-  // board (front)
-  rect(0, 10, 70, 26, '#8c6a3e', 14);
-  rect(0, 10, 66, 22, '#3f6b57', 10);
-  text('الحصة الثالثة', 0, 14, 44, '#e8f3ec', 'Aref Ruqaa');
-  text('نرسم حيوان من المكعبات', 0, 5, 30, '#cfe5d8');
-  // visual schedule (right)
-  rect(46, 6, 22, 30, '#ffffff', 12);
-  text('جدول اليوم', 46, 17, 24, '#6b4f2a');
-  rect(46, 9, 18, 6, '#fde7b5', 8);
-  rect(46, 2, 18, 6, '#d9ecff', 8);
-  rect(46, -5, 18, 6, '#e1f5ee', 8);
-  text('رسم', 46, 7.5, 20, '#6b4f2a');
-  text('فسحة', 46, 0.5, 20, '#185fa5');
-  text('غدا', 46, -6.5, 20, '#085041');
-  // window (left)
-  rect(-82, 10, 34, 30, '#8c6a3e', 8);
-  rect(-82, 10, 30, 26, '#cfe8f3', 6);
-  // door + exit (behind right)
-  rect(150, -4, 22, 34, '#a0673a', 8);
-  rect(150, 18, 14, 5, '#1d9e75', 6);
-  text('خروج', 150, 16.6, 22, '#ffffff');
-  // desks + kids
-  [-60, -28, 10, 60, -120, 200].forEach((yaw, i) => {
-    rect(yaw, -16, 20, 3, '#b9874d', 4);
-    const colors = ['#d97aa6', '#4f7fd1', '#7bbf8e', '#f2b544', '#7f77dd', '#e0403a'];
-    person(yaw, -9, 1.1, ['#e8b48c', '#c99470', '#f0c39e', '#b07d5b'][i % 4], colors[i], '#2d1e14');
-  });
-  // Adam's red car drawing
-  rect(-28, -17.5, 7, 2.4, '#ffffff', 3);
-  rect(-28, -17.5, 4, 1.2, '#e0403a', 6);
-  // teacher (standing)
-  person(104, 2, 1.7, '#e8b48c', '#3f6b57', '#1e1611');
-  g.strokeStyle = '#e8b48c';
-  g.lineWidth = 14;
-  g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(X(104) + 30, Y(-2));
-  g.lineTo(X(120), Y(4));
-  g.stroke();
-  return c;
-}
+/** yaw in degrees of a direction: 0 = straight ahead (-Z), positive = to the right */
+const yawOf = (d: THREE.Vector3) => Math.atan2(d.x, -d.z) / DEG;
 
 function captionTexture(text: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -164,6 +57,7 @@ export function insideVr(): Scene {
   let camera: THREE.PerspectiveCamera;
   let scene3: THREE.Scene;
   let stereo: StereoEffect | null = null;
+  let room: Classroom;
   let built = false;
   let progress = 0;
   let lastP = 0;
@@ -209,56 +103,60 @@ export function insideVr(): Scene {
     built = true;
     const renderer = getRenderer();
     scene3 = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 200);
+    camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 100);
     camera.rotation.order = 'YXZ';
 
-    const geo = new THREE.SphereGeometry(50, 64, 40);
-    geo.scale(-1, 1, 1);
-    const tex = new THREE.CanvasTexture(paintClassroom());
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    const mat = new THREE.MeshBasicMaterial({ map: tex });
-    scene3.add(new THREE.Mesh(geo, mat));
+    room = buildClassroom(renderer, scene3);
 
-    // Real 360 image, if present.
+    // A real 360° photo/render, if the team adds one, replaces the 3D room.
     void exists(ASSETS.vr.classroom360).then((ok) => {
-      if (!ok) {
-        placeholderTag(ASSETS.vr.classroom360, stage);
-        return;
-      }
+      if (!ok) return;
       new THREE.TextureLoader().load(url(ASSETS.vr.classroom360), (t) => {
         t.colorSpace = THREE.SRGBColorSpace;
-        mat.map = t;
-        mat.needsUpdate = true;
+        const geo = new THREE.SphereGeometry(50, 64, 40);
+        geo.scale(-1, 1, 1);
+        scene3.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t })));
+        room.root.visible = false;
       });
     });
 
     HOTSPOTS.forEach((h) => {
       const plane = new THREE.Mesh(
-        new THREE.PlaneGeometry(6, 1.17),
+        new THREE.PlaneGeometry(0.9, 0.176),
         new THREE.MeshBasicMaterial({ map: captionTexture(h.text), transparent: true, opacity: 0, depthTest: false }),
       );
-      plane.position.copy(dirFrom(h.yaw, h.pitch + 7).multiplyScalar(20));
-      plane.lookAt(0, 0, 0);
       plane.renderOrder = 2;
       scene3.add(plane);
       h.plane = plane;
     });
+    const tmp = new THREE.Vector3();
+    const placeHotspots = () => {
+      HOTSPOTS.forEach((h) => {
+        room.targets[h.id].getWorldPosition(tmp);
+        h.dir.copy(tmp).normalize();
+        h.plane!.position.copy(tmp).add(new THREE.Vector3(0, h.id === 'schedule' ? 0.78 : 0.32, 0));
+        h.plane!.lookAt(0, 0, 0);
+      });
+    };
+    let clockT = 0;
 
     view = {
       scene: scene3,
       camera,
       tick: (dt) => {
+        clockT += dt;
+        room.update(clockT);
+        placeHotspots();
         // Auto-pan with scroll when the visitor isn't looking around themselves.
         const idle = performance.now() - lastInteract > 2200;
         if (idle && !gyro && !renderer.xr.isPresenting && !isReduced()) {
           const k = range(progress, 0.1, 0.88);
-          const path = [0, ...HOTSPOTS.map((h) => h.yaw), 0];
+          const path = [0, ...HOTSPOTS.map((h) => yawOf(h.dir)), 0];
           const seg = Math.min(path.length - 2, Math.floor(k * (path.length - 1)));
           const f = k * (path.length - 1) - seg;
           const ease = f * f * (3 - 2 * f);
           tYaw = path[seg] + (path[seg + 1] - path[seg]) * ease;
-          tPitch = -4;
+          tPitch = -10;
         }
         yaw += (tYaw - yaw) * Math.min(1, dt * 4);
         pitch += (tPitch - pitch) * Math.min(1, dt * 4);
@@ -270,7 +168,7 @@ export function insideVr(): Scene {
         const fwd = new THREE.Vector3();
         cam.getWorldDirection(fwd);
         let target: Hotspot | null = null;
-        for (const h of HOTSPOTS) if (!h.found && fwd.angleTo(dirFrom(h.yaw, h.pitch)) < 9 * DEG) target = h;
+        for (const h of HOTSPOTS) if (!h.found && fwd.angleTo(h.dir) < 10 * DEG) target = h;
         if (target && progress > 0.08 && progress < 0.9) {
           dwell = dwellId === target.id ? dwell + dt : 0;
           dwellId = target.id;
@@ -305,7 +203,7 @@ export function insideVr(): Scene {
       const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
       const ray = new THREE.Raycaster();
       ray.setFromCamera(ndc, camera);
-      for (const h of HOTSPOTS) if (ray.ray.direction.angleTo(dirFrom(h.yaw, h.pitch)) < 12 * DEG) markFound(h);
+      for (const h of HOTSPOTS) if (ray.ray.direction.angleTo(h.dir) < 12 * DEG) markFound(h);
     }
   }
 

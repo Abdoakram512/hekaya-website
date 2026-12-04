@@ -5,7 +5,7 @@ import { ASSETS } from '../core/assets';
 import { play } from '../core/audio';
 import { letterbox, timeline } from '../core/film-ui';
 import { signNarrator } from '../core/sign-narrator';
-import { credits } from '../content/credits';
+import { affiliation, credits } from '../content/credits';
 
 export function title(): Scene {
   let word: HTMLElement;
@@ -30,7 +30,7 @@ export function title(): Scene {
       tagline = stage.querySelector('.ti-tagline')!;
       const box = stage.querySelector('.ti-cards')!;
       const lines = [
-        `طلاب ${credits.faculty} — ${credits.university} يقدّمون`,
+        `${credits.presenters}${affiliation() ? ` — ${affiliation()}` : ''} يقدّمون`,
         `تحت إشراف ${credits.supervisor.name}`,
         'فيلم عن الصمت… والحكايات',
       ];
@@ -68,7 +68,7 @@ export function title(): Scene {
       cards.forEach((c, i) => {
         const a = 0.5 + i * 0.15;
         const k = range(p, a, a + 0.05) * (1 - range(p, a + 0.11, a + 0.15));
-        gsap.set(c, { opacity: k, y: (1 - k) * 10, letterSpacing: `${(1 - k) * 0.08}em` });
+        gsap.set(c, { opacity: k, y: (1 - k) * 10, filter: `blur(${(1 - k) * 6}px)` });
       });
       timeline.show(p > 0.9);
       lastP = p;

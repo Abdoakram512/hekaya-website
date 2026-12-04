@@ -85,7 +85,6 @@
   display: block;
   font: 600 22px var(--font-title);
   color: var(--gold);
-  letter-spacing: 0.1em;
   margin-bottom: 0.6rem;
 }
 .rating p {
@@ -504,7 +503,6 @@ body.reduced .pr-shot--nurse #bubble {
   bottom: calc(var(--letterbox) + 7rem);
   text-align: center;
   font: 500 clamp(22px, 2.6vw, 34px) var(--font-title);
-  letter-spacing: 0.06em;
   opacity: 0;
 }
 .dv-black,
@@ -543,7 +541,6 @@ body.reduced .pr-shot--nurse #bubble {
   text-align: center;
   font: 500 15px var(--font-body);
   color: var(--cream);
-  letter-spacing: 0.04em;
 }
 .vr-level::before {
   content: '';
@@ -626,7 +623,6 @@ body.reduced .pr-shot--nurse #bubble {
 .tbc-eyebrow {
   color: var(--gold);
   font-size: 14px;
-  letter-spacing: 0.1em;
   margin: 0;
 }
 .tbc h2 {

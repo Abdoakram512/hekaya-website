@@ -1,7 +1,7 @@
 import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
-import { ASSETS, exists, url } from '../core/assets';
+import { ASSETS, exists, setVideoSrc } from '../core/assets';
 import { play } from '../core/audio';
 import { letterbox, ripple } from '../core/film-ui';
 import { addSticker, onStateChange, state } from '../core/state';
@@ -88,7 +88,7 @@ export function signQuiz(): Scene {
           const path = ASSETS.quiz.sign(qn, o);
           if (await exists(path)) {
             const v = btn.querySelector('video')!;
-            v.src = url(path);
+            void setVideoSrc(v, path);
             btn.classList.add('has-video');
             void v.play().catch(() => undefined);
           }

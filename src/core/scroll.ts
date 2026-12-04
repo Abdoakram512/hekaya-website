@@ -1,3 +1,4 @@
+import { getLenis } from './lenis';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { setState } from './state';
 import { timeline } from './film-ui';
@@ -15,6 +16,8 @@ export interface Scene {
   enter?(dir: number): void;
   leave?(dir: number): void;
   preload?(): Promise<void> | void;
+  /** progress points (0..1) the scroll settles on when it stops close to one */
+  snap?: { points: number[]; window?: number };
 }
 
 /** True while a scene is being updated only because the scroll jumped past it. Side effects (sound, captions) skip. */
@@ -74,6 +77,22 @@ export class SceneManager {
           once: true,
           onEnter: () => void next.preload!(),
         });
+      }
+    });
+
+    // Gentle snapping: when the scroll comes to rest near a beat, glide onto it.
+    ScrollTrigger.addEventListener('scrollEnd', () => {
+      for (const scene of this.scenes) {
+        if (!scene.snap) continue;
+        const el = document.getElementById(`scene-${scene.id}`);
+        if (!el) continue;
+        const span = el.offsetHeight - innerHeight;
+        const p = (scrollY - el.offsetTop) / span;
+        if (p <= 0 || p >= 1) continue;
+        const w = scene.snap.window ?? 0.04;
+        let best: number | null = null;
+        for (const pt of scene.snap.points) if (Math.abs(pt - p) < w && (best === null || Math.abs(pt - p) < Math.abs(best - p))) best = pt;
+        if (best !== null && Math.abs(best - p) * span > 4) getLenis().scrollTo(el.offsetTop + best * span, { duration: 0.7 });
       }
     });
 

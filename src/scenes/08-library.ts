@@ -69,6 +69,7 @@ export function library(): Scene {
 
   return {
     id: '08',
+    snap: { points: Array.from({ length: 15 }, (_, i) => 0.08 + (i / 14) * 0.87), window: 0.03 },
     title: 'مكتبة المواقف',
     vh: 6,
     chapter: true,

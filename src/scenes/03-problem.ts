@@ -51,6 +51,7 @@ export function problem(): Scene {
 
   return {
     id: '03',
+    snap: { points: [0.075], window: 0.05 },
     title: 'المشكلة',
     vh: 5.5,
     chapter: true,

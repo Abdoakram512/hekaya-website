@@ -1,3 +1,12 @@
+// Self-hosted Arabic fonts (no external requests, identical on every device)
+import '@fontsource/reem-kufi/500.css';
+import '@fontsource/reem-kufi/700.css';
+import '@fontsource/ibm-plex-sans-arabic/300.css';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '@fontsource/ibm-plex-sans-arabic/500.css';
+import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '@fontsource/aref-ruqaa/400.css';
+import '@fontsource/aref-ruqaa/700.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/film.css';
@@ -10,6 +19,7 @@ import { initClock, initControls, initGrain, initLetterbox, initRipples, initTim
 import { initSubtitles } from './core/subtitles';
 import { initSignNarrator } from './core/sign-narrator';
 import { initDebug } from './core/debug';
+import { initFilmBench } from './core/test-film';
 import { SceneManager } from './core/scroll';
 
 import { runLeader } from './scenes/00-leader';
@@ -55,5 +65,8 @@ new SceneManager(app).add(
   postCredits(),
 ).mount();
 
+const params = new URLSearchParams(location.search);
+if (params.get('test') === 'film') initFilmBench();
+
 // ?skip jumps past the intro overlay (handy while developing).
-if (!new URLSearchParams(location.search).has('skip')) void runLeader();
+if (!params.has('skip') && params.get('test') !== 'film') void runLeader();

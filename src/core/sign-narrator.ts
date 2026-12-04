@@ -1,5 +1,5 @@
 import { gsap } from 'gsap';
-import { exists, url } from './assets';
+import { exists, setVideoSrc } from './assets';
 
 /**
  * Picture-in-picture panel for the REAL sign-language narrator.
@@ -36,7 +36,7 @@ export const signNarrator = {
     ph.querySelector('small')!.textContent = path.split('/').pop()!;
     if (has) {
       // WebM VP9 with alpha; Safari would need an HEVC .mov alternative (see Phase 9 references).
-      video.src = url(path);
+      void setVideoSrc(video, path);
       if (!scrub) void video.play().catch(() => undefined);
     } else video.removeAttribute('src');
   },

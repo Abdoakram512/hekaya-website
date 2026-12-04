@@ -41,3 +41,18 @@ npm run build    # الناتج في dist/
 
 ## النشر على Vercel
 Import للـrepo من Vercel → Framework: Vite → Build: `npm run build` → Output: `dist`.
+
+## What's new (realistic VR + polish)
+
+- **Scene 05 is now a real 3D classroom** (`src/scenes/vr/`): PBR floor, walls and wood from Poly Haven, HDRI lighting, sun through the windows with shadows, a ticking clock at 10:42, the alarm light, the visual schedule, the exit door, and six kids plus the teacher with idle animation. Hotspots follow the real objects.
+  - Drop a real 360° render at `public/assets/img/360/classroom-360.webp` and it replaces the 3D room automatically.
+  - Characters are built in code (`vr/characters.ts`); swap them for rigged GLB models (e.g. Meshy) later.
+- **Scene 04** headset is lit by a real studio HDRI.
+- **Fonts** are self-hosted (`@fontsource`), no Google Fonts request; no letter-spacing on Arabic anywhere.
+- **Snap**: the scroll settles on the «قبلها بـ٣ شهور» card and on each poster in the library.
+- **`?test=film`** opens a bench with a button for every film effect, sound and scene.
+- **Share image** `public/assets/img/og-cover.jpg` (1200×630) + Open Graph / Twitter tags. Once the site has a final URL, make the `og:image` URL absolute.
+- **Safari**: for every transparent sign video `name.webm` (VP9 alpha), add `name.mov` (HEVC with alpha) next to it; Safari picks it up automatically.
+- **Credits**: temporary student names in `src/content/credits.ts`; supervisor «الدكتور عطية محمد». Fill `faculty` / `university` to show them in the opening card.
+
+Lighthouse (local preview): mobile — performance 89, accessibility 100, best practices 100, SEO 100 (after robots.txt); desktop — performance 99.

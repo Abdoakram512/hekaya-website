@@ -102,6 +102,23 @@ export function placeholderTag(path: string, parent: HTMLElement): HTMLElement {
   return tag;
 }
 
+/**
+ * Sign videos with a transparent background are VP9-alpha .webm (Chrome, Firefox, Android).
+ * Safari can't show VP9 alpha, so it gets the HEVC-alpha twin `<same name>.mov` when one exists
+ * (export it from the .webm with: avconvert / Compressor "HEVC 8-bit with alpha").
+ */
+const isSafari = typeof navigator !== 'undefined' && /^((?!chrome|chromium|android|crios|fxios).)*safari/i.test(navigator.userAgent);
+export async function setVideoSrc(v: HTMLVideoElement, path: string): Promise<void> {
+  if (isSafari && path.endsWith('.webm')) {
+    const mov = path.replace(/\.webm$/, '.mov');
+    if (await exists(mov)) {
+      v.src = url(mov);
+      return;
+    }
+  }
+  v.src = url(path);
+}
+
 /** Tries to load an image into <img>; if missing, keeps the fallback element visible and tags it. */
 export async function mediaImage(path: string, img: HTMLImageElement, fallback: Element | null, stage: HTMLElement) {
   if (await exists(path)) {
@@ -122,7 +139,7 @@ export async function mediaVideo(path: string, stage: HTMLElement, className: st
   }
   const v = document.createElement('video');
   v.className = className;
-  v.src = url(path);
+  void setVideoSrc(v, path);
   v.muted = true;
   v.playsInline = true;
   v.preload = 'auto';
