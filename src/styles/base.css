@@ -115,7 +115,7 @@ canvas {
   pointer-events: none;
 }
 .ph-tag {
-  font: 11px/1.4 var(--font-mono);
+  font: 14px/1.4 var(--font-mono);
   direction: ltr;
   color: var(--gold-soft);
   background: rgba(21, 19, 31, 0.78);
@@ -133,7 +133,7 @@ canvas {
   border: 1px dashed rgba(242, 181, 68, 0.6);
   border-radius: 12px;
   color: var(--gold-soft);
-  font-size: 13px;
+  font-size: 17px;
   padding: 1rem;
 }
 .ph-box small {

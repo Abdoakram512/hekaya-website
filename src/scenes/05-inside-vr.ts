@@ -26,6 +26,16 @@ const HOTSPOTS: Hotspot[] = [
   { id: 'schedule', text: 'الجدول البصري: بعد الرسم… الفسحة', found: false, dir: new THREE.Vector3(0, 0, -1) },
   { id: 'teacher', text: 'المعلمة بتشاور على الباب', found: false, dir: new THREE.Vector3(0, 0, -1) },
 ];
+/**
+ * The painted classroom (same film look as the rest of the site) wraps a cylinder around the viewer.
+ * Where each thing sits in that picture, as fractions of its width and height.
+ */
+const PANO = { arc: 120, fov: 48, radius: 10 };
+const PANO_SPOTS: Record<Hotspot['id'], { u: number; v: number }> = {
+  adam: { u: 0.45, v: 0.56 },
+  schedule: { u: 0.73, v: 0.3 },
+  teacher: { u: 0.865, v: 0.42 },
+};
 /** yaw in degrees of a direction: 0 = straight ahead (-Z), positive = to the right */
 const yawOf = (d: THREE.Vector3) => Math.atan2(d.x, -d.z) / DEG;
 
@@ -59,6 +69,8 @@ export function insideVr(): Scene {
   let stereo: StereoEffect | null = null;
   let room: Classroom;
   let built = false;
+  let pano = false;
+  let panoH = 0;
   let progress = 0;
   let lastP = 0;
   let vrBed: Handle | null = null;
@@ -109,6 +121,29 @@ export function insideVr(): Scene {
 
     room = buildClassroom(renderer, scene3);
 
+    // The painted panorama replaces the blocky 3D room and its toy-like children.
+    void exists(ASSETS.vr.classroomPano).then((ok) => {
+      if (!ok) return;
+      new THREE.TextureLoader().load(url(ASSETS.vr.classroomPano), (t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.wrapS = THREE.RepeatWrapping;
+        t.repeat.x = -1;
+        t.offset.x = 1;
+        t.anisotropy = 8;
+        const img = t.image as HTMLImageElement;
+        const arc = PANO.arc * DEG;
+        panoH = (PANO.radius * arc * img.height) / img.width;
+        const geo = new THREE.CylinderGeometry(PANO.radius, PANO.radius, panoH, 96, 1, true, Math.PI - arc / 2, arc);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide }));
+        scene3.add(mesh);
+        scene3.background = new THREE.Color('#0b0a12');
+        room.root.visible = false;
+        camera.fov = PANO.fov;
+        camera.updateProjectionMatrix();
+        pano = true;
+      });
+    });
+
     // A real 360° photo/render, if the team adds one, replaces the 3D room.
     void exists(ASSETS.vr.classroom360).then((ok) => {
       if (!ok) return;
@@ -132,6 +167,21 @@ export function insideVr(): Scene {
     });
     const tmp = new THREE.Vector3();
     const placeHotspots = () => {
+      if (pano) {
+        HOTSPOTS.forEach((h) => {
+          const s = PANO_SPOTS[h.id];
+          const yawR = (s.u - 0.5) * PANO.arc * DEG;
+          const y = (0.5 - s.v) * panoH;
+          tmp.set(Math.sin(yawR) * PANO.radius, y, -Math.cos(yawR) * PANO.radius);
+          h.dir.copy(tmp).normalize();
+          // the label sits a little towards the middle so it is never cut by the edge of the picture
+          const ly = yawR * 0.8;
+          h.plane!.position.set(Math.sin(ly) * PANO.radius * 0.82, y * 0.82 + (h.id === 'schedule' ? 1.5 : 1.1), -Math.cos(ly) * PANO.radius * 0.82);
+          h.plane!.scale.setScalar(3.2);
+          h.plane!.lookAt(0, 0, 0);
+        });
+        return;
+      }
       HOTSPOTS.forEach((h) => {
         room.targets[h.id].getWorldPosition(tmp);
         h.dir.copy(tmp).normalize();
@@ -159,6 +209,12 @@ export function insideVr(): Scene {
           tYaw = path[seg] + (path[seg + 1] - path[seg]) * ease;
           tPitch = -10;
         }
+        if (pano) {
+          const halfH = Math.atan((Math.tan((PANO.fov / 2) * DEG) * innerWidth) / innerHeight) / DEG;
+          const maxYaw = Math.max(0, PANO.arc / 2 - halfH);
+          tYaw = Math.max(-maxYaw, Math.min(maxYaw, tYaw));
+          tPitch = 0;
+        }
         yaw += (tYaw - yaw) * Math.min(1, dt * 4);
         pitch += (tPitch - pitch) * Math.min(1, dt * 4);
         camera.rotation.y = -yaw * DEG;
@@ -169,7 +225,7 @@ export function insideVr(): Scene {
         const fwd = new THREE.Vector3();
         cam.getWorldDirection(fwd);
         let target: Hotspot | null = null;
-        for (const h of HOTSPOTS) if (!h.found && fwd.angleTo(h.dir) < 10 * DEG) target = h;
+        for (const h of HOTSPOTS) if (!h.found && fwd.angleTo(h.dir) < (pano ? 24 : 10) * DEG) target = h;
         if (target && progress > 0.08 && progress < 0.9) {
           dwell = dwellId === target.id ? dwell + dt : 0;
           dwellId = target.id;

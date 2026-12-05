@@ -1,0 +1,117 @@
+import { gsap } from 'gsap';
+import { getLenis } from './lenis';
+import { caption } from './subtitles';
+
+/**
+ * The film plays itself: the page scrolls at each scene's story pace, so the narration,
+ * the clips and their sound move together without the visitor having to scroll.
+ * Scrolling, swiping or using the keyboard hands control to the visitor; the film carries on
+ * by itself after they rest, or straight away with the play button.
+ */
+
+/** seconds each scene takes when the film plays itself (story pace) */
+const PACE: Record<string, number> = {
+  '01': 42,
+  '02': 10,
+  '03': 34,
+  '04': 22,
+  '05': 34,
+  '06': 44,
+  '07': 34,
+  '08': 36,
+  '08b': 20,
+  '09': 34,
+  '10': 12,
+};
+const DEFAULT_PACE = 24;
+/** a visitor who scrolled gets the wheel back; the film resumes after they rest this long */
+const RESUME_AFTER_MS = 9000;
+
+let playing = false;
+let wanted = false;
+let lastInput = 0;
+let pos = -1;
+let btn: HTMLButtonElement | null = null;
+const listeners = new Set<(on: boolean) => void>();
+
+const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>';
+
+function sceneAt(y: number): { id: string; top: number; height: number } | null {
+  const mid = y + 2;
+  for (const el of document.querySelectorAll<HTMLElement>('[id^="scene-"]')) {
+    const top = el.offsetTop;
+    if (mid >= top && mid < top + el.offsetHeight) return { id: el.id.slice(6), top, height: el.offsetHeight };
+  }
+  return null;
+}
+
+function sync() {
+  if (!btn) return;
+  btn.innerHTML = wanted ? ICON_PAUSE : ICON_PLAY;
+  btn.setAttribute('aria-label', wanted ? 'إيقاف التشغيل التلقائي' : 'تشغيل الفيلم تلقائي');
+  btn.setAttribute('aria-pressed', String(wanted));
+  btn.classList.toggle('is-on', wanted);
+}
+
+export const isAutoPlaying = (): boolean => playing;
+export function onAutoPlay(fn: (on: boolean) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function setAutoPlay(on: boolean): void {
+  wanted = on;
+  lastInput = 0;
+  pos = -1;
+  sync();
+}
+
+function userTookOver() {
+  if (!wanted) return;
+  lastInput = performance.now();
+  pos = -1;
+}
+
+export function initAutoPlay(start = false): void {
+  const wrap = document.querySelector('.controls');
+  btn = document.createElement('button');
+  btn.className = 'ctrl ctrl--play';
+  btn.addEventListener('click', () => {
+    setAutoPlay(!wanted);
+    if (wanted) caption('الفيلم شغّال لوحده… اسكرول في أي وقت وخد التحكم.', 3200);
+  });
+  wrap?.prepend(btn);
+  sync();
+
+  window.addEventListener('wheel', userTookOver, { passive: true });
+  window.addEventListener('pointerdown', (e) => {
+    if ((e.target as HTMLElement).closest('.timeline')) userTookOver();
+  });
+  window.addEventListener('touchstart', userTookOver, { passive: true });
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'End', 'Home'].includes(e.key)) userTookOver();
+  });
+
+  gsap.ticker.add((_t, deltaMs) => {
+    const lenis = getLenis();
+    const resting = performance.now() - lastInput > RESUME_AFTER_MS;
+    const run = wanted && resting && !lenis.isStopped && !document.hidden;
+    if (run !== playing) {
+      playing = run;
+      listeners.forEach((fn) => fn(run));
+    }
+    if (!run) return;
+    // someone else moved the page (a chapter jump, a gate): carry on from there
+    const y = pos < 0 || Math.abs(lenis.scroll - pos) > 4 ? lenis.scroll : pos;
+    const s = sceneAt(y);
+    const room = s ? Math.max(1, s.height - innerHeight) : innerHeight;
+    const speed = room / (s ? PACE[s.id] ?? DEFAULT_PACE : DEFAULT_PACE);
+    const max = document.documentElement.scrollHeight - innerHeight;
+    pos = Math.min(max, y + (speed * Math.min(deltaMs, 100)) / 1000);
+    lenis.scrollTo(pos, { immediate: true, force: true });
+    if (pos >= max - 1) setAutoPlay(false);
+  });
+
+  if (start) setAutoPlay(true);
+}

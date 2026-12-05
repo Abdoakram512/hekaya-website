@@ -5,7 +5,7 @@
   border: 0;
   border-radius: 999px;
   padding: 0.85rem 2.2rem;
-  font: 600 18px var(--font-body);
+  font: 600 21px var(--font-body);
   box-shadow: 0 0 0 0 rgba(242, 181, 68, 0.5);
   transition:
     transform 0.2s,
@@ -28,7 +28,7 @@
   color: var(--cream);
   border-radius: 999px;
   padding: 0.55rem 1.1rem;
-  font-size: 14px;
+  font-size: 18px;
   backdrop-filter: blur(6px);
 }
 .btn-ghost[aria-pressed='true'] {
@@ -54,7 +54,7 @@
 }
 .leader__hint {
   color: var(--cream-dim);
-  font-size: 14px;
+  font-size: 18px;
   margin: 0;
 }
 .leader__count {
@@ -71,7 +71,7 @@
   border-radius: 50%;
 }
 .leader__num {
-  font: 700 clamp(120px, 28vmin, 300px) / 1 var(--font-title);
+  font: 700 clamp(127px, 31.36vmin, 318px) / 1 var(--font-title);
   color: #f3efe6;
   text-shadow: 0 0 2px #000;
 }
@@ -83,13 +83,13 @@
 }
 .rating strong {
   display: block;
-  font: 600 22px var(--font-title);
+  font: 600 26px var(--font-title);
   color: var(--gold);
   margin-bottom: 0.6rem;
 }
 .rating p {
   margin: 0;
-  font: 400 clamp(20px, 3vw, 30px) var(--font-body);
+  font: 400 clamp(24px, 3.36vw, 34px) var(--font-body);
 }
 .leader__name {
   display: grid;
@@ -98,12 +98,12 @@
   padding: 1rem;
 }
 .leader__name label {
-  font: 500 clamp(24px, 3.4vw, 40px) var(--font-title);
+  font: 500 clamp(28px, 3.81vw, 45px) var(--font-title);
 }
 .leader__name input {
   width: min(360px, 80vw);
   padding: 0.8rem 1rem;
-  font: 400 20px var(--font-body);
+  font: 400 24px var(--font-body);
   text-align: center;
   color: var(--cream);
   background: var(--ink-2);
@@ -117,7 +117,7 @@
 .leader__error {
   min-height: 1.4em;
   margin: 0;
-  font-size: 14px;
+  font-size: 18px;
   color: #f09595;
 }
 .leader__actions {
@@ -220,7 +220,7 @@ body.reduced .co-red {
   inset-inline: 0;
   bottom: calc(var(--letterbox) + 7rem);
   text-align: center;
-  font: 600 clamp(28px, 4.6vw, 64px) var(--font-title);
+  font: 600 clamp(31px, 5.15vw, 68px) var(--font-title);
   color: #fff;
   text-shadow: 0 2px 20px rgba(0, 0, 0, 0.8);
   padding: 0 1rem;
@@ -233,7 +233,7 @@ body.reduced .co-red {
   place-items: center;
 }
 .co-time {
-  font: 500 clamp(26px, 4vw, 54px) var(--font-title);
+  font: 500 clamp(29px, 4.48vw, 57px) var(--font-title);
   color: var(--cream);
   margin: 0;
   min-height: 1.4em;
@@ -275,7 +275,7 @@ body.reduced .co-red {
 .ti-word {
   --sweep: -40%;
   margin: 0;
-  font: 700 clamp(110px, 22vw, 300px) / 1 var(--font-title);
+  font: 700 clamp(117px, 24.64vw, 318px) / 1 var(--font-title);
   opacity: 0;
   background: linear-gradient(
       100deg,
@@ -293,7 +293,7 @@ body.reduced .co-red {
 }
 .ti-tagline {
   margin: 0;
-  font: 400 clamp(18px, 2.2vw, 28px) var(--font-ruqaa);
+  font: 400 clamp(21px, 2.46vw, 31px) var(--font-ruqaa);
   color: var(--cream-dim);
   opacity: 0;
 }
@@ -308,7 +308,7 @@ body.reduced .co-red {
   grid-area: 1 / 1;
   margin: 0;
   opacity: 0;
-  font: 400 clamp(20px, 2.6vw, 34px) var(--font-title);
+  font: 400 clamp(24px, 2.91vw, 38px) var(--font-title);
   color: var(--cream);
   text-align: center;
   padding: 0 1.5rem;
@@ -331,14 +331,14 @@ body.reduced .co-red {
   padding: 0 1.5rem;
 }
 .pr-card p {
-  font: 500 clamp(30px, 4.6vw, 64px) var(--font-title);
+  font: 500 clamp(34px, 5.15vw, 68px) var(--font-title);
   margin: 0;
 }
 .pr-final {
   background: transparent;
 }
 .pr-final p {
-  font: 500 clamp(24px, 3.4vw, 46px) / 1.6 var(--font-title);
+  font: 500 clamp(28px, 3.81vw, 52px) / 1.6 var(--font-title);
   max-width: 900px;
   margin: 0;
 }
@@ -430,13 +430,13 @@ body.reduced .pr-shot--nurse #bubble {
   text-align: center;
   gap: 4px;
   color: var(--gold-soft);
-  font-size: 14px;
+  font-size: 18px;
   border: 1px dashed rgba(242, 181, 68, 0.5);
   border-radius: 16px;
   margin: 6px;
 }
 .sign-narrator__ph small {
-  font: 11px var(--font-mono);
+  font: 14px var(--font-mono);
   direction: ltr;
   opacity: 0.7;
 }
@@ -447,7 +447,7 @@ body.reduced .pr-shot--nurse #bubble {
   position: absolute;
   inset-inline: 0;
   bottom: 0;
-  font-size: 11px;
+  font-size: 14px;
   text-align: center;
   padding: 4px;
   background: rgba(0, 0, 0, 0.55);
@@ -490,19 +490,19 @@ body.reduced .pr-shot--nurse #bubble {
 .dv-lines p {
   margin: 0;
   opacity: 0;
-  font: 600 clamp(32px, 5vw, 72px) / 1.15 var(--font-title);
+  font: 600 clamp(36px, 5.6vw, 76px) / 1.15 var(--font-title);
   color: var(--cream);
 }
 .dv-lines .dv-gold {
   color: var(--gold);
-  font-size: clamp(44px, 7vw, 104px);
+  font-size: clamp(49px, 7.84vw, 110px);
 }
 .dv-puton {
   position: absolute;
   inset-inline: 0;
   bottom: calc(var(--letterbox) + 7rem);
   text-align: center;
-  font: 500 clamp(22px, 2.6vw, 34px) var(--font-title);
+  font: 500 clamp(26px, 2.91vw, 38px) var(--font-title);
   opacity: 0;
 }
 .dv-black,
@@ -539,7 +539,7 @@ body.reduced .pr-shot--nurse #bubble {
   top: 12vh;
   inset-inline: 0;
   text-align: center;
-  font: 500 15px var(--font-body);
+  font: 500 19px var(--font-body);
   color: var(--cream);
 }
 .vr-level::before {
@@ -580,7 +580,7 @@ body.reduced .pr-shot--nurse #bubble {
   bottom: 22vh;
   inset-inline: 0;
   text-align: center;
-  font-size: 15px;
+  font-size: 19px;
   color: var(--cream);
   transition: opacity 0.6s;
 }
@@ -592,7 +592,7 @@ body.reduced .pr-shot--nurse #bubble {
   top: 16vh;
   inset-inline: 0;
   text-align: center;
-  font: 400 13px var(--font-body);
+  font: 400 17px var(--font-body);
   color: var(--gold-soft);
 }
 .vr-actions {
@@ -622,11 +622,11 @@ body.reduced .pr-shot--nurse #bubble {
 }
 .tbc-eyebrow {
   color: var(--gold);
-  font-size: 14px;
+  font-size: 18px;
   margin: 0;
 }
 .tbc h2 {
-  font: 600 clamp(48px, 8vw, 110px) var(--font-title);
+  font: 600 clamp(54px, 8.96vw, 117px) var(--font-title);
   margin: 0.4rem 0 1.2rem;
 }
 .tbc ul {
@@ -732,4 +732,21 @@ body.reduced .pr-shot--nurse #bubble {
 .rs.rs-clip .co-mariam,
 .rs.rs-clip .rs-notice {
   visibility: hidden;
+}
+
+/* Cold open, after the drill: the empty room and Mariam from the same frame */
+.co-fx > .co-empty {
+  z-index: 2;
+  opacity: 0;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+.co-world > .co-mariam-empty {
+  z-index: 3;
+  opacity: 0;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }

@@ -94,7 +94,7 @@
   position: absolute;
   top: calc(var(--letterbox) + 1.2rem);
   left: 1.4rem;
-  font: 600 22px var(--font-mono);
+  font: 600 26px var(--font-mono);
   color: #fff;
   text-shadow: 2px 0 rgba(255, 0, 80, 0.7), -2px 0 rgba(0, 220, 255, 0.7);
   direction: ltr;
@@ -134,7 +134,7 @@ body.is-rewinding #app {
   pointer-events: auto;
 }
 .timeline__time {
-  font: 12px var(--font-mono);
+  font: 15px var(--font-mono);
   color: var(--cream-dim);
   white-space: nowrap;
   min-width: 96px;
@@ -188,7 +188,7 @@ body.is-rewinding #app {
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  font: 12px var(--font-body);
+  font: 15px var(--font-body);
   direction: rtl;
   color: var(--cream);
   background: rgba(11, 10, 18, 0.9);
@@ -216,8 +216,8 @@ body.is-rewinding #app {
   padding: 0 1rem;
 }
 .subtitles__line {
-  max-width: min(760px, 92vw);
-  font: 400 clamp(16px, 1.6vw, 21px) / 1.6 var(--font-body);
+  max-width: min(900px, 92vw);
+  font: 500 clamp(20px, 2vw, 28px) / 1.6 var(--font-body);
   color: var(--cream);
   background: rgba(0, 0, 0, 0.62);
   padding: 0.35rem 0.9rem;
@@ -246,7 +246,7 @@ body.is-rewinding #app {
   pointer-events: none;
 }
 .chapter-card__text {
-  font: 500 clamp(28px, 4.4vw, 60px) / 1.4 var(--font-title);
+  font: 500 clamp(31px, 4.93vw, 64px) / 1.4 var(--font-title);
   color: var(--cream);
   text-align: center;
   padding: 0 1.5rem;
@@ -309,7 +309,7 @@ body.is-rewinding #app {
   top: calc(var(--letterbox) + 1.1rem);
   left: 1.3rem;
   z-index: var(--z-ui);
-  font: 500 15px var(--font-mono);
+  font: 500 19px var(--font-mono);
   letter-spacing: 0.08em;
   color: var(--cream);
   direction: ltr;
@@ -333,7 +333,7 @@ body.is-rewinding #app {
   top: 4.5rem;
   inset-inline-start: 1rem;
   z-index: 999;
-  font: 12px/1.6 var(--font-mono);
+  font: 15px/1.6 var(--font-mono);
   direction: ltr;
   background: rgba(0, 0, 0, 0.8);
   color: #9cf59c;
@@ -359,3 +359,16 @@ body.reduced .vhs {
 .film-bench strong{margin-block-start:.4rem;color:#f2b544;font-weight:600}
 .film-bench button{all:unset;cursor:pointer;padding:.35rem .6rem;border-radius:8px;background:rgba(255,255,255,.07)}
 .film-bench button:hover,.film-bench button:focus-visible{background:rgba(242,181,68,.25);outline:1px solid #f2b544}
+
+/* play / pause for the self-playing film */
+.ctrl--play svg {
+  fill: var(--cream);
+  stroke: var(--cream);
+}
+.ctrl--play.is-on {
+  border-color: var(--gold);
+}
+.ctrl--play.is-on svg {
+  fill: none;
+  stroke-width: 2.6;
+}

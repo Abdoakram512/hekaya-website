@@ -21,6 +21,7 @@ import { initSignNarrator } from './core/sign-narrator';
 import { initDebug } from './core/debug';
 import { initFilmBench } from './core/test-film';
 import { SceneManager } from './core/scroll';
+import { initAutoPlay, setAutoPlay } from './core/autoplay';
 
 import { runLeader } from './scenes/00-leader';
 import { coldOpen } from './scenes/01-cold-open';
@@ -68,5 +69,8 @@ new SceneManager(app).add(
 const params = new URLSearchParams(location.search);
 if (params.get('test') === 'film') initFilmBench();
 
+// The film plays itself at story pace once the visitor presses start (?auto starts it straight away).
+initAutoPlay(params.has('auto'));
+
 // ?skip jumps past the intro overlay (handy while developing).
-if (!params.has('skip') && params.get('test') !== 'film') void runLeader();
+if (!params.has('skip') && params.get('test') !== 'film') void runLeader().then(() => setAutoPlay(true));

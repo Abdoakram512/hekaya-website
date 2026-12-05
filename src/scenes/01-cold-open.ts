@@ -1,11 +1,12 @@
 import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
 import { range, isPassing } from '../core/scroll';
-import { ASSETS, mediaImage, mediaVideo } from '../core/assets';
+import { ASSETS, mediaImage, mediaVideo, exists, url } from '../core/assets';
 import { play, silence, restore, type Handle, ScrubSound } from '../core/audio';
 import { caption, clearSubtitles } from '../core/subtitles';
 import { clock, letterbox, grain, ripple, timeline } from '../core/film-ui';
 import { getLenis, pauseScroll, setLerp } from '../core/lenis';
+import { isAutoPlaying } from '../core/autoplay';
 import { isReduced } from '../core/motion';
 import { classroomBg, kidsLayer, mariamLayer } from './art';
 
@@ -43,10 +44,18 @@ export function coldOpen(): Scene {
   let guideTimer: number | undefined;
 
   const crossed = (p: number, at: number) => lastP < at && p >= at;
+  let emptyRoom: HTMLImageElement;
+  let mariamAlone: HTMLImageElement;
+  let hasEmpty = false;
   const drillSound = new ScrubSound(ASSETS.audio.scene.drill, { volume: 0.85 });
   const crossedBack = (p: number, at: number) => lastP >= at && p < at;
 
   function mariamCenter() {
+    if (hasEmpty && lastP >= 0.45) {
+      // her head in the empty-room frame (fractions of the frame)
+      const r = mariamAlone.getBoundingClientRect();
+      return { x: r.left + r.width * 0.665, y: r.top + r.height * 0.56 };
+    }
     const g = mariam.querySelector('#mariam') as SVGGElement | null;
     if (g) {
       const r = g.getBoundingClientRect();
@@ -109,7 +118,8 @@ export function coldOpen(): Scene {
         const m = mariamCenter();
         gsap.to(light, { x: m.x, y: m.y, duration: 1.4, ease: 'power2.inOut', onUpdate: applyLight });
       }, 6000);
-    autoTimer = window.setTimeout(markFound, 10000);
+    // while the film plays itself, the light finds her sooner
+    autoTimer = window.setTimeout(markFound, isAutoPlaying() ? 4500 : 10000);
   }
 
   let rafLast = performance.now();
@@ -133,8 +143,10 @@ export function coldOpen(): Scene {
             <div class="layer co-bg"><img alt="" hidden />${classroomBg}</div>
             <div class="layer co-kids"><img alt="" hidden />${kidsLayer}</div>
             <div class="co-red" aria-hidden="true"></div>
+            <img class="layer co-empty" alt="" hidden />
           </div>
           <div class="layer co-mariam"><img alt="" hidden />${mariamLayer}</div>
+          <img class="layer co-mariam-empty" alt="" hidden />
         </div>
         <div class="co-dark" aria-hidden="true"></div>
         <div class="co-freeze" aria-hidden="true"></div>
@@ -159,7 +171,21 @@ export function coldOpen(): Scene {
       void mediaImage(ASSETS.coldOpen.classroomBg, bg.querySelector('img')!, bg.querySelector('svg'), stage);
       void mediaImage(ASSETS.coldOpen.kidsLayer, kids.querySelector('img')!, kids.querySelector('svg'), stage);
       void mediaImage(ASSETS.coldOpen.mariamLayer, mariam.querySelector('img')!, mariam.querySelector('svg'), stage);
-      void mediaVideo(ASSETS.coldOpen.drillVideo, worldFx, 'layer co-drill').then((v) => (drill = v));
+      void mediaVideo(ASSETS.coldOpen.drillVideo, worldFx, 'layer co-drill').then((v) => {
+        drill = v;
+        // the empty room after the drill sits above the clip
+        if (v) worldFx.appendChild(emptyRoom);
+      });
+      // After the drill: the same room, empty, with Mariam still at her blocks (one frame, so nothing slides apart)
+      emptyRoom = stage.querySelector('.co-empty')!;
+      mariamAlone = stage.querySelector('.co-mariam-empty')!;
+      void exists(ASSETS.coldOpen.classroomEmpty).then((ok) => {
+        if (!ok) return;
+        emptyRoom.src = url(ASSETS.coldOpen.classroomEmpty);
+        mariamAlone.src = url(ASSETS.coldOpen.mariamEmpty);
+        emptyRoom.hidden = mariamAlone.hidden = false;
+        hasEmpty = true;
+      });
 
       applyLight();
       window.addEventListener('pointermove', onPointer);
@@ -197,7 +223,6 @@ export function coldOpen(): Scene {
       // ---- Beat 2: classroom, parallax push-in
       const push = range(p, 0.1, 0.8);
       gsap.set(world, { scale: 1 + push * 0.08 + range(p, 0.8, 0.86) * 0.04 });
-      gsap.set(mariam, { y: (1 - push) * 24 });
       if (crossed(p, 0.12)) {
         room = play(ASSETS.audio.ambience.roomTone, 'roomTone', { channel: 'ambience', loop: true });
         caption('مريم بتبني قطة من المكعبات.', 3000);
@@ -211,7 +236,8 @@ export function coldOpen(): Scene {
       const drillK = range(p, 0.3, 0.42);
       gsap.set(red, { opacity: p >= 0.3 && p < 0.8 ? 1 : 0 });
       stage.classList.toggle('is-alarm', p >= 0.3 && p < 0.8);
-      gsap.set(kids, { x: `${-drillK * 38}%`, opacity: 1 - drillK * 0.85 });
+      // the classmates' layer never slides (their desks are painted in it); the drill clip takes over the room
+      gsap.set(kids, { opacity: p < 0.3 ? 1 : 1 - drillK });
       // the generated drill clip (children line up and leave) plays over the room; Mariam's layer stays on top
       if (drill) {
         gsap.set(drill, { opacity: p >= 0.29 && p < 0.95 ? range(p, 0.29, 0.31) : 0 });
@@ -239,7 +265,15 @@ export function coldOpen(): Scene {
       const pov = p >= 0.45 ? 1 : 0;
       const gray = Math.max(pov, range(p, 0.8, 0.86));
       worldFx.style.filter = pov ? `grayscale(${gray}) blur(${p < 0.6 ? 5 : 2}px) brightness(0.92)` : 'none';
-      mariam.style.filter = p >= 0.8 ? `grayscale(${range(p, 0.8, 0.86)})` : 'none';
+      const mGray = p >= 0.8 ? `grayscale(${range(p, 0.8, 0.86)})` : 'none';
+      mariam.style.filter = mGray;
+      if (hasEmpty) {
+        const after = p >= 0.45;
+        emptyRoom.style.opacity = after ? '1' : '0';
+        mariamAlone.style.opacity = after ? '1' : '0';
+        mariamAlone.style.filter = mGray;
+        mariam.style.opacity = after ? '0' : '1';
+      }
       if (crossed(p, 0.45)) {
         silence(150);
         silenceOn = true;

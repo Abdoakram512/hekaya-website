@@ -14,6 +14,8 @@ export const ASSETS = {
     mariamLayer: 'img/cold-open/mariam-layer.webp',
     corridorDark: 'img/cold-open/corridor-dark.webp',
     drillVideo: 'video/cold-open-drill.mp4',
+    classroomEmpty: 'img/cold-open/classroom-empty.webp',
+    mariamEmpty: 'img/cold-open/mariam-empty.webp',
   },
   /** Still key frames (Dreamina) shown until / under the generated clips. */
   stills: {
@@ -50,7 +52,7 @@ export const ASSETS = {
     portrait: (slug: string) => `img/team/${slug}.webp`,
   },
   postCredits: 'video/post-credits.mp4',
-  vr: { classroom360: 'img/360/classroom-360.webp' },
+  vr: { classroom360: 'img/360/classroom-360.webp', classroomPano: 'img/360/classroom-pano.webp' },
   signs: {
     title: 'signs/narrator/n02-title.webm',
     n03: 'signs/narrator/n03.webm',

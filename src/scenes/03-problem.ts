@@ -9,9 +9,9 @@ import { signNarrator } from '../core/sign-narrator';
 import { bellScene, doorScene, nurseScene } from './art';
 
 const SHOTS = [
-  { key: 'nurse', art: nurseScene, video: ASSETS.problem.nurse, from: 0.14, to: 0.36, gray: 0.25, text: 'الممرضة بتنادي…' },
+  { key: 'nurse', art: nurseScene, video: ASSETS.problem.nurse, from: 0.14, to: 0.36, gray: 0.25, text: 'الممرضة بتنادي على مريم…' },
   { key: 'bell', art: bellScene, video: ASSETS.problem.bell, from: 0.36, to: 0.58, gray: 0.55, text: 'الجرس بيرن…' },
-  { key: 'door', art: doorScene, video: ASSETS.problem.door, from: 0.58, to: 0.8, gray: 0.85, text: 'حد بيخبط…' },
+  { key: 'door', art: doorScene, video: ASSETS.problem.door, from: 0.58, to: 0.8, gray: 0.85, text: 'ماما بتنادي عليها…' },
 ] as const;
 
 const N03 = ['كل يوم… في أماكن كتير… العالم بيتكلم.', 'وفيه أطفال مش بيوصلهم الكلام.'];

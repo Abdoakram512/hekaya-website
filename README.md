@@ -80,3 +80,11 @@ Scene art, posters, storyboards and short cinematic clips were generated with Dr
 - **The voice follows the scroll** — narration holds when the reader stops (about a second after the scroll settles) and carries on when they scroll again (`src/core/subtitles.ts`).
 - **Scene sound moves with the picture** — each generated clip keeps its own sound (`audio/scenes/*.mp3`), played by `ScrubSound` (`src/core/audio.ts`): it follows the clip's scroll range at normal speed, re-seeks when the reader jumps, and fades out when scrolling stops.
 - **Designed effects** — whoosh, device hum, muffled classroom inside the headset, school yard, page turns, and card tick; the synthesized ones are rendered by `tools/synth_sfx.py`.
+
+## The film plays itself
+
+Once the visitor presses start, the page scrolls on its own at each scene's story pace (`src/core/autoplay.ts`, `PACE`), so narration, clips and sound run together. Scrolling, swiping or the keyboard hands control to the visitor; the film carries on by itself after they rest for a few seconds, and the ▶/⏸ button turns it on or off. `?auto` starts it straight away (with `?skip`).
+
+## Mariam in every shot
+
+All scenes about Mariam now come from images generated with her own reference (curly hair in two puffs, yellow cardigan, hearing aid): the three "before" shots (clinic, school bell, home), the empty classroom after the drill, and the assembly point with the teacher. Layers that carry furniture never move on their own. Inside the headset, the classroom is a painted panorama in the same film look.
