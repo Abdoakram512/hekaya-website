@@ -9,5 +9,5 @@
 | `public/assets/hdri/brown_photostudio_02_1k.hdr` | [Poly Haven — Brown Photostudio 02](https://polyhaven.com/a/brown_photostudio_02) | CC0 |
 | `public/assets/audio/narration/**` | Generated with ElevenLabs (voice: Hazem, eleven_v4) | ElevenLabs terms of the account owner |
 | `public/assets/audio/scenes/{drill,nurse,bell,door,nour,nour-solution,resolution,vr-muffled}.mp3` | Native sound of the Dreamina Seedance 2.5 clips (vr-muffled is a low-passed mix of them) | Dreamina terms of the account owner |
-| `public/assets/audio/scenes/{whoosh,device-hum,yard,page-flip,ui-select}.mp3`, `audio/music/credits-theme.mp3` | Synthesized for this project (`tools/synth_sfx.py`) | Project licence |
+| `public/assets/audio/scenes/{whoosh,device-hum,yard,page-flip,ui-select}.mp3` | Synthesized for this project (`tools/synth_sfx.py`) | Project licence |
 | Fonts (Reem Kufi, IBM Plex Sans Arabic, Aref Ruqaa) | Fontsource / Google Fonts | SIL OFL 1.1 |

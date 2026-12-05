@@ -144,5 +144,5 @@ def theme():
     save('credits-theme', reverb(out, 0.38, 3.0), br='160k', loop=True)
 
 
-for fn in (whoosh, hum, yard, pages, ui, theme):
+for fn in (whoosh, hum, yard, pages, ui):
     fn(); print('ok', fn.__name__)

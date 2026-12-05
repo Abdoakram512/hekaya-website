@@ -79,4 +79,4 @@ Scene art, posters, storyboards and short cinematic clips were generated with Dr
 - **Narration** — ElevenLabs voice *Hazem* (warm Egyptian Arabic storyteller) on `eleven_v4`, with emotion tags: quiet sadness for the problem, warmth for the answer, pride for the credits. One take, split per scene; subtitle timings come from the audio.
 - **The voice follows the scroll** — narration holds when the reader stops (about a second after the scroll settles) and carries on when they scroll again (`src/core/subtitles.ts`).
 - **Scene sound moves with the picture** — each generated clip keeps its own sound (`audio/scenes/*.mp3`), played by `ScrubSound` (`src/core/audio.ts`): it follows the clip's scroll range at normal speed, re-seeks when the reader jumps, and fades out when scrolling stops.
-- **Designed effects** — whoosh, device hum, muffled classroom inside the headset, school yard, page turns, card tick and the credits theme; the synthesized ones are rendered by `tools/synth_sfx.py`.
+- **Designed effects** — whoosh, device hum, muffled classroom inside the headset, school yard, page turns, and card tick; the synthesized ones are rendered by `tools/synth_sfx.py`.
