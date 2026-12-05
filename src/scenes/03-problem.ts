@@ -2,7 +2,7 @@ import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
 import { ASSETS, mediaVideo, stillOver } from '../core/assets';
-import { play, type Handle } from '../core/audio';
+import { play, ScrubSound, type Handle } from '../core/audio';
 import { caption, narrate, paced, stopNarration } from '../core/subtitles';
 import { film, letterbox, ripple, timeline } from '../core/film-ui';
 import { signNarrator } from '../core/sign-narrator';
@@ -26,6 +26,8 @@ export function problem(): Scene {
   let activeShot = -1;
   let knock: number | undefined;
   let narrated = false;
+  // each shot's own sound (the nurse calling, the bell, the knock) moves with the scroll, like its clip
+  const shotSounds = [ASSETS.audio.scene.nurse, ASSETS.audio.scene.bell, ASSETS.audio.scene.door].map((a) => new ScrubSound(a, { volume: 0.95 }));
 
   const setShot = (i: number) => {
     if (i === activeShot) return;
@@ -77,6 +79,7 @@ export function problem(): Scene {
       drone?.stop(500);
       drone = null;
       setShot(-1);
+      shotSounds.forEach((s) => s.stop());
       film.scratches(false);
       stopNarration();
       signNarrator.hide();
@@ -96,6 +99,7 @@ export function problem(): Scene {
         gsap.set(shots[i], { filter: `grayscale(${s.gray})`, scale: 1.02 + k * 0.05 });
         const v = videos[i];
         if (v?.duration && i === idx) v.currentTime = k * v.duration;
+        shotSounds[i].update(k, i === idx);
       });
       if (lastP < 0.14 && p >= 0.14 && !drone) drone = play(ASSETS.audio.ambience.lowDrone, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.25 });
       if (lastP >= 0.14 && p < 0.14) {

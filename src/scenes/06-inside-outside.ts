@@ -3,7 +3,7 @@ import type { Scene } from '../core/scroll';
 import { range, isPassing } from '../core/scroll';
 import { ASSETS, mediaVideo, stillOver } from '../core/assets';
 import { signNarrator } from '../core/sign-narrator';
-import { play } from '../core/audio';
+import { play, ScrubSound } from '../core/audio';
 import { caption, narrate, paced, stopNarration } from '../core/subtitles';
 import { letterbox, ripple } from '../core/film-ui';
 import { getLenis } from '../core/lenis';
@@ -30,6 +30,8 @@ export function insideOutside(): Scene {
   let still: HTMLImageElement | null = null;
   let stillSolution: HTMLImageElement | null = null;
   let video: HTMLVideoElement | null = null;
+  const nourSound = new ScrubSound(ASSETS.audio.scene.nour, { volume: 0.9 });
+  const solutionSound = new ScrubSound(ASSETS.audio.scene.nourSolution, { volume: 0.9 });
   let solutionVideo: HTMLVideoElement | null = null;
   let status: HTMLElement;
   let btnPlay: HTMLButtonElement;
@@ -57,7 +59,7 @@ export function insideOutside(): Scene {
 
   const sendSignal = () => {
     gsap.fromTo(signal, { strokeDashoffset: 0, opacity: 1 }, { strokeDashoffset: -60, opacity: 0, duration: 1.1, ease: 'none' });
-    play(null, 'click', { volume: 0.5 });
+    play(ASSETS.audio.scene.uiSelect, 'click', { volume: 0.5 });
   };
 
   const fakeTap = (el: HTMLElement) => {
@@ -191,6 +193,8 @@ export function insideOutside(): Scene {
       letterbox.close(0.8);
     },
     leave() {
+      nourSound.stop();
+      solutionSound.stop();
       stopNarration();
       signNarrator.hide();
       narrated = false;
@@ -252,6 +256,9 @@ export function insideOutside(): Scene {
       const v = solution ? solutionVideo : video;
       if (v?.duration) v.currentTime = (solution ? range(p, B.solution, B.done) : problemK) * v.duration;
       if (video) video.style.opacity = solution ? '0' : '1';
+      // inside the headset you hear the scene; outside (headset off) it falls away
+      nourSound.update(problemK, p >= B.play && p < B.pause);
+      solutionSound.update(range(p, B.solution, B.done), solution && p < B.done);
       if (solutionVideo) solutionVideo.style.opacity = solution ? '1' : '0';
       if (still) still.style.opacity = solution && stillSolution ? '0' : '1';
       if (stillSolution) stillSolution.style.opacity = solution ? '1' : '0';

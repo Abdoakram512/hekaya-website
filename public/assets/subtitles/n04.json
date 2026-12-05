@@ -1,15 +1,15 @@
 {
  "audio": "audio/narration/n04.mp3",
- "voice": "ElevenLabs · Alice (Egyptian Arabic) · eleven_v4",
+ "voice": "ElevenLabs · Hazem (Egyptian Arabic) · eleven_v4",
  "cues": [
   {
    "start": 0.03,
-   "end": 2.71,
+   "end": 1.94,
    "text": "الإجابة كانت حكاية."
   },
   {
-   "start": 2.78,
-   "end": 6.35,
+   "start": 2.02,
+   "end": 4.47,
    "text": "حكاية يدخلها الطفل… ويعيشها."
   }
  ]

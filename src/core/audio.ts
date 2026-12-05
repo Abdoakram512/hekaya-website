@@ -61,6 +61,7 @@ export function setMuted(muted: boolean): void {
 }
 
 export const isSilenced = (): boolean => silenced;
+export const narrationVolume = (): number => (silenced ? 0 : channelVol.narration);
 
 /** Fade ALL channels to 0 — the film's silence. */
 export function silence(ms = 150): void {
@@ -415,4 +416,171 @@ function playSynth(id: SynthId, vol: number, loop: boolean, onEnd: () => void): 
       out.gain.linearRampToValueAtTime(v, now + fadeMs / 1000);
     },
   };
+}
+
+// ---------------------------------------------------------------- scroll-driven sound
+
+/**
+ * Sound follows the scroll: every scroll, wheel or touch marks activity.
+ * Narration and scrubbed scene sounds only run while the reader is moving through the film.
+ */
+let lastScrollAt = -1e9;
+const markScroll = () => {
+  lastScrollAt = performance.now();
+};
+if (typeof window !== 'undefined') {
+  for (const ev of ['scroll', 'wheel', 'touchmove'] as const) window.addEventListener(ev, markScroll, { passive: true });
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'End', 'Home'].includes(e.key)) markScroll();
+  });
+}
+export const scrollIdleMs = (): number => performance.now() - lastScrollAt;
+
+const buffers = new Map<string, Promise<AudioBuffer | null>>();
+function loadBuffer(path: string): Promise<AudioBuffer | null> {
+  let b = buffers.get(path);
+  if (!b) {
+    b = (async () => {
+      if (!(await exists(path))) return null;
+      const data = await fetch(url(path)).then((r) => r.arrayBuffer());
+      return await ensureCtx().decodeAudioData(data);
+    })().catch(() => null);
+    buffers.set(path, b);
+  }
+  return b;
+}
+
+/** Warm the decode cache for a scene's sounds. */
+export const preloadSound = (path: string): void => void loadBuffer(path);
+
+export interface ScrubOpts {
+  volume?: number;
+  channel?: Channel;
+  /** ms of no scrolling before the sound fades out */
+  idleMs?: number;
+  /** how far (seconds) the playhead may drift from the scroll before it re-seeks */
+  slack?: number;
+}
+
+/**
+ * A sound tied to a scroll range, like the scrubbed video it belongs to.
+ * update(pos) maps scroll progress (0–1) to a point in the sound; it plays at normal speed
+ * while the reader scrolls, re-seeks if the scroll jumps, and fades out when scrolling stops.
+ */
+export class ScrubSound {
+  private buf: AudioBuffer | null = null;
+  private src: AudioBufferSourceNode | null = null;
+  private gain: GainNode | null = null;
+  private startedAt = 0;
+  private offset = 0;
+  private on = false;
+  private watch = 0;
+  private readonly base: number;
+  private readonly idleMs: number;
+  private readonly slack: number;
+  private readonly handle: Handle;
+
+  constructor(path: string, opts: ScrubOpts = {}) {
+    const channel = opts.channel ?? 'sfx';
+    this.base = (opts.volume ?? 1) * channelVol[channel];
+    this.idleMs = opts.idleMs ?? 260;
+    this.slack = opts.slack ?? 0.45;
+    void loadBuffer(path).then((b) => (this.buf = b));
+    this.handle = {
+      channel,
+      baseVolume: this.base,
+      stop: (ms) => this.stop(ms),
+      setVolume: (v, ms = 200) => this.ramp(v, ms),
+    };
+  }
+
+  private ramp(v: number, ms: number): void {
+    if (!this.gain || !ctx) return;
+    const now = ctx.currentTime;
+    this.gain.gain.cancelScheduledValues(now);
+    this.gain.gain.setValueAtTime(this.gain.gain.value, now);
+    this.gain.gain.linearRampToValueAtTime(v, now + ms / 1000);
+  }
+
+  private head(): number {
+    return this.src && ctx ? this.offset + (ctx.currentTime - this.startedAt) : this.offset;
+  }
+
+  private start(at: number): void {
+    if (!this.buf) return;
+    const c = ensureCtx();
+    this.halt(60);
+    const g = c.createGain();
+    g.gain.value = 0;
+    g.connect(master!);
+    const s = c.createBufferSource();
+    s.buffer = this.buf;
+    s.connect(g);
+    const t = Math.min(Math.max(0, at), this.buf.duration - 0.05);
+    s.start(0, t);
+    s.onended = () => {
+      if (this.src === s) this.src = null;
+    };
+    this.src = s;
+    this.gain = g;
+    this.offset = t;
+    this.startedAt = c.currentTime;
+    this.ramp(silenced ? 0 : this.base, 120);
+    active.add(this.handle);
+    if (!this.watch) this.watch = window.setInterval(() => this.idleCheck(), 80);
+  }
+
+  private halt(ms: number): void {
+    const s = this.src;
+    const g = this.gain;
+    if (s && g && ctx) {
+      const now = ctx.currentTime;
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(g.gain.value, now);
+      g.gain.linearRampToValueAtTime(0, now + ms / 1000);
+      setTimeout(() => {
+        try {
+          s.stop();
+        } catch {
+          /* already stopped */
+        }
+        g.disconnect();
+      }, ms + 40);
+    }
+    this.offset = this.head();
+    this.src = null;
+    this.gain = null;
+  }
+
+  private idleCheck(): void {
+    if (this.src && scrollIdleMs() > this.idleMs) this.halt(220);
+    if (!this.on && !this.src) {
+      clearInterval(this.watch);
+      this.watch = 0;
+    }
+  }
+
+  /** pos: 0–1 through the sound; on: whether the scene is inside this sound's range */
+  update(pos: number, on = true): void {
+    this.on = on && !isPassing();
+    if (!this.on) {
+      if (this.src) this.halt(250);
+      active.delete(this.handle);
+      return;
+    }
+    if (!this.buf) return;
+    const want = pos * this.buf.duration;
+    const moving = scrollIdleMs() < this.idleMs;
+    if (!this.src) {
+      if (moving && want < this.buf.duration - 0.1) this.start(want);
+      return;
+    }
+    if (Math.abs(this.head() - want) > this.slack) this.start(want);
+  }
+
+  stop(ms = 250): void {
+    this.on = false;
+    this.halt(ms);
+    active.delete(this.handle);
+  }
 }

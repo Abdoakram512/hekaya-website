@@ -2,7 +2,7 @@ import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
 import { range, isPassing } from '../core/scroll';
 import { ASSETS, mediaImage, mediaVideo } from '../core/assets';
-import { play, silence, restore, type Handle } from '../core/audio';
+import { play, silence, restore, type Handle, ScrubSound } from '../core/audio';
 import { caption, clearSubtitles } from '../core/subtitles';
 import { clock, letterbox, grain, ripple, timeline } from '../core/film-ui';
 import { getLenis, pauseScroll, setLerp } from '../core/lenis';
@@ -43,6 +43,7 @@ export function coldOpen(): Scene {
   let guideTimer: number | undefined;
 
   const crossed = (p: number, at: number) => lastP < at && p >= at;
+  const drillSound = new ScrubSound(ASSETS.audio.scene.drill, { volume: 0.85 });
   const crossedBack = (p: number, at: number) => lastP >= at && p < at;
 
   function mariamCenter() {
@@ -177,6 +178,7 @@ export function coldOpen(): Scene {
       room?.stop(600);
       alarm?.stop(600);
       room = alarm = null;
+      drillSound.stop();
       if (silenceOn) {
         restore(200);
         silenceOn = false;
@@ -215,6 +217,7 @@ export function coldOpen(): Scene {
         gsap.set(drill, { opacity: p >= 0.29 && p < 0.95 ? range(p, 0.29, 0.31) : 0 });
         if (drill.duration) drill.currentTime = range(p, 0.3, 0.45) * (drill.duration - 0.05);
       }
+      drillSound.update(range(p, 0.3, 0.45), p >= 0.3 && p < 0.45);
       if (crossed(p, 0.3)) {
         alarm = play(ASSETS.audio.sfx.alarm, 'alarm', { loop: true, volume: 0.9 });
         caption('تدريب طوارئ… الكل بيقف في صف ورا المعلمة.', 3200);

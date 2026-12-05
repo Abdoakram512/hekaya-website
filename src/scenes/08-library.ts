@@ -4,6 +4,7 @@ import { range } from '../core/scroll';
 import { ASSETS, exists, url } from '../core/assets';
 import { getLenis, onVelocity } from '../core/lenis';
 import { letterbox } from '../core/film-ui';
+import { play, type Handle } from '../core/audio';
 import { isReduced } from '../core/motion';
 import { LEVELS, situations, type Situation } from '../content/situations';
 
@@ -67,6 +68,9 @@ export function library(): Scene {
     dialog.showModal();
   }
 
+  let bed: Handle | null = null;
+  let lastPage = -1;
+  let lastFlip = 0;
   return {
     id: '08',
     snap: { points: Array.from({ length: 15 }, (_, i) => 0.08 + (i / 14) * 0.87), window: 0.03 },
@@ -117,8 +121,20 @@ export function library(): Scene {
     },
     enter() {
       letterbox.open(2.39);
+      bed = play(ASSETS.audio.sfx.projector, 'projector', { channel: 'ambience', loop: true, volume: 0.18 });
+    },
+    leave() {
+      bed?.stop(500);
+      bed = null;
     },
     update(p) {
+      // a page turns each time a new situation slides in
+      const page = Math.floor(range(p, 0.08, 0.95) * situations.length);
+      if (page !== lastPage && performance.now() - lastFlip > 380) {
+        if (lastPage >= 0) play(ASSETS.audio.scene.pageFlip, null, { volume: 0.35 });
+        lastFlip = performance.now();
+      }
+      lastPage = page;
       // RTL: the track starts at the right edge and travels right to reveal what's on its left.
       const distance = Math.max(0, track.scrollWidth - innerWidth + innerWidth * 0.12);
       gsap.set(track, { x: range(p, 0.08, 0.95) * distance });

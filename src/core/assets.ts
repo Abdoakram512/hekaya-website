@@ -81,6 +81,22 @@ export const ASSETS = {
       lowDrone: 'audio/ambience/low-drone.mp3',
     },
     music: { credits: 'audio/music/credits-theme.mp3' },
+    /** scene sound: the generated clips' own sound (scrubbed with their video) + designed effects */
+    scene: {
+      drill: 'audio/scenes/drill.mp3',
+      nurse: 'audio/scenes/nurse.mp3',
+      bell: 'audio/scenes/bell.mp3',
+      door: 'audio/scenes/door.mp3',
+      nour: 'audio/scenes/nour.mp3',
+      nourSolution: 'audio/scenes/nour-solution.mp3',
+      resolution: 'audio/scenes/resolution.mp3',
+      vrMuffled: 'audio/scenes/vr-muffled.mp3',
+      whoosh: 'audio/scenes/whoosh.mp3',
+      deviceHum: 'audio/scenes/device-hum.mp3',
+      yard: 'audio/scenes/yard.mp3',
+      pageFlip: 'audio/scenes/page-flip.mp3',
+      uiSelect: 'audio/scenes/ui-select.mp3',
+    },
   },
   subtitles: {
     n03: 'subtitles/n03.json',

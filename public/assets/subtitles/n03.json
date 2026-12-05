@@ -1,15 +1,15 @@
 {
  "audio": "audio/narration/n03.mp3",
- "voice": "ElevenLabs · Alice (Egyptian Arabic) · eleven_v4",
+ "voice": "ElevenLabs · Hazem (Egyptian Arabic) · eleven_v4",
  "cues": [
   {
-   "start": 0.03,
-   "end": 5.07,
+   "start": 0,
+   "end": 3.81,
    "text": "كل يوم… في أماكن كتير… العالم بيتكلم."
   },
   {
-   "start": 5.29,
-   "end": 8.35,
+   "start": 4.14,
+   "end": 6.64,
    "text": "وفيه أطفال مش بيوصلهم الكلام."
   }
  ]

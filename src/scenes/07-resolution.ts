@@ -2,7 +2,7 @@ import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
 import { ASSETS, mediaImage, mediaVideo } from '../core/assets';
-import { play, restore, type Handle } from '../core/audio';
+import { play, restore, ScrubSound, type Handle } from '../core/audio';
 import { caption } from '../core/subtitles';
 import { clock, letterbox, ripple } from '../core/film-ui';
 import { signNarrator } from '../core/sign-narrator';
@@ -30,8 +30,21 @@ export function resolution(): Scene {
   let alarm: Handle | null = null;
   let room: Handle | null = null;
   let lastP = 0;
+  const clipSound = new ScrubSound(ASSETS.audio.scene.resolution, { volume: 0.9 });
+  // where the red light sits in the generated clip (fraction of the frame)
+  const LIGHT = { x: 0.401, y: 0.108 };
 
   const placeRing = () => {
+    if (video?.videoWidth) {
+      // object-fit: cover — map the light's spot in the frame to the screen
+      const r = video.getBoundingClientRect();
+      const k = Math.max(r.width / video.videoWidth, r.height / video.videoHeight);
+      const w = video.videoWidth * k;
+      const h = video.videoHeight * k;
+      alarmRing.style.left = `${r.left + (r.width - w) / 2 + LIGHT.x * w}px`;
+      alarmRing.style.top = `${r.top + (r.height - h) / 2 + LIGHT.y * h}px`;
+      return;
+    }
     const g = stage.querySelector('#alarm-light') as SVGGElement | null;
     const r = g?.getBoundingClientRect();
     if (!r || !r.width) return;
@@ -78,10 +91,15 @@ export function resolution(): Scene {
       void mediaImage(ASSETS.coldOpen.classroomBg, bgEl.querySelector('img')!, bgEl.querySelector('svg'), stage);
       void mediaImage(ASSETS.coldOpen.kidsLayer, kids.querySelector('img')!, kids.querySelector('svg'), stage);
       void mediaImage(ASSETS.coldOpen.mariamLayer, mariam.querySelector('img')!, mariam.querySelector('svg'), stage);
-      void mediaVideo(ASSETS.resolution.video, world, 'layer co-drill').then((v) => (video = v));
+      void mediaVideo(ASSETS.resolution.video, world, 'layer co-drill').then((v) => {
+        video = v;
+        // the clip is the whole shot: the same classroom, Mariam at her blocks, the light, the walk to the door
+        if (v) stage.classList.add('rs-clip');
+      });
     },
     enter() {
-      letterbox.open(2.39);
+      // a taller frame when the clip is here, so its alarm light (top of the shot) stays in view
+      letterbox.open(video ? 1.85 : 2.39);
       restore(100);
     },
     leave() {
@@ -89,6 +107,7 @@ export function resolution(): Scene {
       alarm?.stop(400);
       room?.stop(400);
       alarm = room = null;
+      clipSound.stop();
       signNarrator.hide();
     },
     update(p) {
@@ -130,16 +149,16 @@ export function resolution(): Scene {
       if (crossed(0.28)) caption('شافت علامة الخروج… ومشيت مع الصف.', 2800);
       // the generated clip (Mariam stands up and joins the line) takes over the walk
       if (video) {
-        const on = p >= 0.25 && p < 0.46;
-        gsap.set(video, { opacity: on ? range(p, 0.25, 0.27) : 0 });
-        if (video.duration) video.currentTime = range(p, 0.26, 0.45) * (video.duration - 0.05);
+        gsap.set(video, { opacity: p < 0.46 ? 1 : 0 });
+        if (video.duration) video.currentTime = range(p, 0.14, 0.45) * (video.duration - 0.05);
+        clipSound.update(range(p, 0.14, 0.45), p >= 0.14 && p < 0.45);
       }
 
       // assembly point
       const atYard = range(p, 0.45, 0.5);
       gsap.set(yard, { opacity: atYard, scale: 1.06 - range(p, 0.45, 0.75) * 0.06 });
       if (crossed(0.47)) {
-        room = play(ASSETS.audio.ambience.roomTone, 'roomTone', { channel: 'ambience', loop: true, volume: 0.6 });
+        room = play(ASSETS.audio.scene.yard, 'roomTone', { channel: 'ambience', loop: true, volume: 0.7 });
         play(null, 'chime', { volume: 0.8 });
         caption('وصلت نقطة التجمع. المعلمة بتقولها: برافو.', 3200);
       }

@@ -8,7 +8,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
 import { ASSETS, exists, placeholderTag, url } from '../core/assets';
-import { play } from '../core/audio';
+import { play, type Handle } from '../core/audio';
 import { getRenderer, setView, type View } from '../core/three-stage';
 import { getVelocity } from '../core/lenis';
 import { letterbox } from '../core/film-ui';
@@ -91,6 +91,7 @@ export function device(): Scene {
   let spin = 0;
   let lastP = 0;
   let narrated = false;
+  let hum: Handle | null = null;
   let built = false;
 
   function build3D(stage: HTMLElement) {
@@ -197,6 +198,8 @@ export function device(): Scene {
     },
     leave(dir) {
       if (dir < 0) setView(null);
+      hum?.stop(300);
+      hum = null;
       stopNarration();
       signNarrator.hide();
       narrated = false;
@@ -208,7 +211,18 @@ export function device(): Scene {
         const k = range(p, a, a + 0.06) * (1 - range(p, 0.6, 0.66));
         gsap.set(l, { opacity: k, x: (1 - k) * -24 });
       });
-      if (lastP < 0.05 && p >= 0.05) play(ASSETS.audio.sfx.lowSwell, 'lowSwell', { volume: 0.9 });
+      if (lastP < 0.05 && p >= 0.05) {
+        play(ASSETS.audio.sfx.lowSwell, 'lowSwell', { volume: 0.9 });
+        play(ASSETS.audio.scene.whoosh, null, { volume: 0.7 });
+      }
+      // the headset's hum rises as it comes closer, then cuts with the blackout
+      if (p >= 0.05 && p < 0.95 && !hum) hum = play(ASSETS.audio.scene.deviceHum, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.05 });
+      if ((p < 0.05 || p >= 0.95) && hum) {
+        hum.stop(p >= 0.95 ? 120 : 400);
+        hum = null;
+      }
+      hum?.setVolume((0.05 + range(p, 0.05, 0.9) * 0.25) * 0.55, 120);
+      if (lastP < 0.7 && p >= 0.7) play(ASSETS.audio.scene.whoosh, null, { volume: 0.45 });
       if (p >= 0.16 && !narrated) {
         narrated = true;
         void narrate(ASSETS.audio.narration.n04, ASSETS.subtitles.n04, paced(N04, 0.2));

@@ -4,7 +4,7 @@ import { StereoEffect } from 'three/addons/effects/StereoEffect.js';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
 import { ASSETS, exists, url } from '../core/assets';
-import { play } from '../core/audio';
+import { play, type Handle } from '../core/audio';
 import { getRenderer, setView, type View } from '../core/three-stage';
 import { letterbox, ripple } from '../core/film-ui';
 import { caption } from '../core/subtitles';
@@ -61,6 +61,7 @@ export function insideVr(): Scene {
   let built = false;
   let progress = 0;
   let lastP = 0;
+  let vrBed: Handle | null = null;
 
   // look state
   let yaw = 0;
@@ -314,10 +315,20 @@ export function insideVr(): Scene {
     },
     leave(dir) {
       stage.classList.remove('is-live');
+      vrBed?.stop(400);
+      vrBed = null;
       if (view?.render) toggleCardboard(stage.querySelector('.vr-cardboard')!);
       if (dir > 0) setView(null);
     },
     update(p) {
+      const bedVol = range(p, 0.02, 0.12) * (1 - range(p, 0.86, 0.97));
+      if (bedVol > 0 && !vrBed) vrBed = play(ASSETS.audio.scene.vrMuffled, 'roomTone', { channel: 'ambience', loop: true, volume: 0.01 });
+      if (bedVol <= 0 && vrBed) {
+        vrBed.stop(300);
+        vrBed = null;
+      }
+      vrBed?.setVolume(bedVol * 0.9 * 0.55, 150);
+      if (lastP < 0.02 && p >= 0.02) play(ASSETS.audio.scene.whoosh, null, { volume: 0.5 });
       progress = p;
       // eyes open (0–8%) and close (90–97%)
       const open = range(p, 0.0, 0.08) * (1 - range(p, 0.9, 0.97));

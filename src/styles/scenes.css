@@ -726,3 +726,10 @@ body.reduced .pr-shot--nurse #bubble {
 .co-world > .co-mariam {
   z-index: 2;
 }
+
+/* Scene 07: when the generated clip is present it is the whole shot */
+.rs.rs-clip .co-kids,
+.rs.rs-clip .co-mariam,
+.rs.rs-clip .rs-notice {
+  visibility: hidden;
+}

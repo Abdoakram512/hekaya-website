@@ -1,6 +1,6 @@
 import type { Howl } from 'howler';
 import { exists, url } from './assets';
-import { playNarration } from './audio';
+import { narrationVolume, playNarration, scrollIdleMs } from './audio';
 import { isPassing } from './scroll';
 
 export interface Cue {
@@ -14,6 +14,8 @@ let raf = 0;
 let manualTimer: number | undefined;
 let currentHowl: Howl | null = null;
 let token = 0;
+/** how long the reader may rest before the narrator waits for them */
+const NARRATION_IDLE_MS = 900;
 
 export function initSubtitles(): void {
   const wrap = document.createElement('div');
@@ -89,7 +91,30 @@ export async function narrate(audioPath: string, subsPath: string, fallback: Cue
   }
   currentHowl = howl;
   const t0 = performance.now();
+  // The voice follows the scroll: it holds when the reader stops, and carries on when they scroll again.
+  let held = false;
+  let ended = false;
+  howl?.once('end', () => (ended = true));
+  const follow = () => {
+    if (!howl || ended) return;
+    const idle = scrollIdleMs() > NARRATION_IDLE_MS;
+    if (idle && !held) {
+      held = true;
+      howl.fade(howl.volume() as number, 0, 160);
+      window.setTimeout(() => held && howl.pause(), 170);
+    } else if (!idle && held) {
+      held = false;
+      if (!howl.playing()) howl.play();
+      howl.fade(howl.volume() as number, narrationVolume(), 180);
+    }
+  };
   const tick = () => {
+    if (mine !== token) return;
+    follow();
+    if (ended) {
+      show('');
+      return;
+    }
     const t = howl ? (howl.seek() as number) : (performance.now() - t0) / 1000;
     const cue = cues.find((c) => t >= c.start && t < c.end);
     show(cue ? cue.text : '');

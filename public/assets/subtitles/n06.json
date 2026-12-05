@@ -1,20 +1,20 @@
 {
  "audio": "audio/narration/n06.mp3",
- "voice": "ElevenLabs · Alice (Egyptian Arabic) · eleven_v4",
+ "voice": "ElevenLabs · Hazem (Egyptian Arabic) · eleven_v4",
  "cues": [
   {
    "start": 0.03,
-   "end": 3.67,
+   "end": 2.6,
    "text": "الأخصائي بيحكي، والطفل بيشوف."
   },
   {
-   "start": 3.66,
-   "end": 7.15,
+   "start": 2.9,
+   "end": 5.78,
    "text": "وبعدين يقلع النظارة… ويختار."
   },
   {
-   "start": 7.27,
-   "end": 11.71,
+   "start": 5.95,
+   "end": 9.87,
    "text": "وكل خطوة بتتسجّل… عشان كل طفل ليه حكايته."
   }
  ]
