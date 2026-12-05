@@ -722,3 +722,7 @@ body.reduced .pr-shot--nurse #bubble {
 .pr-video {
   z-index: 2;
 }
+/* Mariam stays above the generated drill clip: she is the one who doesn't hear it. */
+.co-world > .co-mariam {
+  z-index: 2;
+}

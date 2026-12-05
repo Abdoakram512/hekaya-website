@@ -17,7 +17,7 @@ export const ASSETS = {
   },
   /** Still key frames (Dreamina) shown until / under the generated clips. */
   stills: {
-    nurse: 'img/storyboard/s10-2.webp',
+    nurse: 'img/keyframes/nurse.webp',
     bell: 'img/keyframes/bell.webp',
     door: 'img/keyframes/door.webp',
     nour: 'img/keyframes/nour.webp',

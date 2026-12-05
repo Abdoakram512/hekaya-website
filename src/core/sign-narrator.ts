@@ -1,3 +1,4 @@
+import { isPassing } from './scroll';
 import { gsap } from 'gsap';
 import { exists, setVideoSrc } from './assets';
 
@@ -27,6 +28,8 @@ export function initSignNarrator(): void {
 export const signNarrator = {
   current: () => currentClip,
   async play(path: string, opts: { scrub?: boolean } = {}) {
+    // never pop up a clip for a scene the scroll is only flying past
+    if (isPassing()) return;
     scrub = !!opts.scrub;
     panel.classList.add('is-on');
     if (currentClip === path) return;
