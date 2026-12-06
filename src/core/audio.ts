@@ -48,9 +48,16 @@ function ensureCtx(): AudioContext {
 }
 
 /** Must be called from a user gesture (the start button). */
+/** true when the browser is actually letting the page play sound */
+export const audioRunning = (): boolean => ensureCtx().state === 'running' && (!Howler.ctx || Howler.ctx.state === 'running');
+
 export async function unlock(): Promise<void> {
   const c = ensureCtx();
-  if (c.state !== 'running') await c.resume();
+  if (c.state !== 'running') {
+    // resume() can hang until a tap when autoplay is blocked: don't wait for it forever
+    await Promise.race([c.resume(), new Promise((r) => setTimeout(r, 300))]);
+  }
+  if (Howler.ctx && Howler.ctx.state !== 'running') void Howler.ctx.resume();
   // Howler unlocks itself on the same gesture.
   Howler.autoUnlock = true;
 }

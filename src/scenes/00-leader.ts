@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import { getLenis } from '../core/lenis';
-import { play, unlock, type Handle } from '../core/audio';
+import { audioRunning, play, unlock, type Handle } from '../core/audio';
 import { ASSETS } from '../core/assets';
 import { film } from '../core/film-ui';
 import { setState } from '../core/state';
@@ -24,7 +24,6 @@ export function runLeader(): Promise<void> {
   el.innerHTML = `
     <div class="leader__load">
       <div class="ld-glow" aria-hidden="true"></div>
-      <p class="ld-kicker">تجربة سينمائية</p>
       <h1 class="ld-logo" aria-label="حكاية">
         <span class="ld-logo__ghost" aria-hidden="true">حكاية</span>
         <span class="ld-logo__fill" aria-hidden="true">حكاية</span>
@@ -127,10 +126,12 @@ export function runLeader(): Promise<void> {
     let soundOn = false;
     let litBefore = 0;
     const soundBtn = $('.ld-sound');
-    const startSound = async () => {
+    const startSound = async (auto = false) => {
       if (soundOn || !el.isConnected) return;
       await unlock();
       if (leaving || !el.isConnected) return;
+      // without a tap the browser may still refuse: then wait for the first tap
+      if (auto && !audioRunning()) return;
       soundOn = true;
       soundBtn.classList.add('is-on');
       bed = [
@@ -145,8 +146,12 @@ export function runLeader(): Promise<void> {
       bed = [];
     };
     const onFirstTap = () => void startSound();
-    for (const ev of ['pointerdown', 'keydown', 'touchstart'] as const) window.addEventListener(ev, onFirstTap, { once: true, passive: true });
+    for (const ev of ['pointerdown', 'pointerup', 'click', 'keydown', 'touchstart', 'touchend'] as const)
+      window.addEventListener(ev, onFirstTap, { once: true, passive: true });
     soundBtn.addEventListener('click', onFirstTap);
+    // try straight away: browsers that already trust the site (or allow autoplay) start the sound with no tap at all
+    void startSound(true);
+    window.setTimeout(() => void startSound(true), 600);
     const say = (text: string) => {
       gsap.to(tease, {
         opacity: 0,

@@ -807,13 +807,6 @@ body.reduced .pr-shot--nurse #bubble {
   24% { scale: 1; }
   36% { scale: 1.03; }
 }
-.ld-kicker {
-  margin: 0;
-  font: 500 clamp(14px, 1.2vw, 17px) var(--font-body);
-  letter-spacing: 0.3em;
-  color: var(--gold-soft);
-  opacity: 0.8;
-}
 .ld-logo {
   position: relative;
   margin: 0;
