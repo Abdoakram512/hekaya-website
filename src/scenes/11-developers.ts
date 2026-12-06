@@ -74,7 +74,6 @@ export function developersScene(): Scene {
         <div class="dv-end">
           ${affiliation() ? `<p class="dv-small">${affiliation()}</p>` : ''}
           <p class="dv-heart">اتعملت بحب… عشان كل طفل يشوف العالم، ويفهمه، ويعيش حكايته.</p>
-          <p class="dv-small">بعض المشاهد المرئية منفّذة بالذكاء الاصطناعي.</p>
           <p class="dv-thanks"></p>
           <p class="dv-the-end">النهاية</p>
           <p class="dv-idle">استنّى… لسه فيه حاجة</p>
