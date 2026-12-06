@@ -36,6 +36,10 @@ export function runLeader(): Promise<void> {
         </div>
       </div>
       <p class="ld-tease" aria-live="polite"></p>
+      <button type="button" class="ld-sound" aria-label="شغّل الصوت">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <span>شغّل الصوت</span>
+      </button>
     </div>
     <div class="leader__gate" hidden>
       <p class="leader__hint">لأفضل تجربة: شغّل الصوت وافتح الشاشة كاملة</p>
@@ -63,6 +67,7 @@ export function runLeader(): Promise<void> {
   document.body.appendChild(el);
 
   const $ = <T extends HTMLElement>(s: string) => el.querySelector(s) as T;
+  let stopLoaderSound: (ms?: number) => void = () => undefined;
 
   // the loader: the opening's pictures, clip, voice and first sounds load while the hook plays
   const ready = runLoader();
@@ -82,6 +87,7 @@ export function runLeader(): Promise<void> {
         await unlock();
         const projector = play(ASSETS.audio.sfx.projector, 'projector', { loop: true, volume: 0.6 });
         film.scratches(true);
+        stopLoaderSound(600);
         await fade($('.leader__load'), false);
         await countdown(projector);
         await warning();
@@ -108,11 +114,39 @@ export function runLeader(): Promise<void> {
     const pct = $('.ld-pct');
     const blocks = [...el.querySelectorAll<HTMLElement>('.ld-blocks i')];
     const tease = $('.ld-tease');
-    const lines = ['الساعة \u2066١٠:٤٢\u2069…', 'يوم عادي… في فصل عادي.', 'وفجأة… الإنذار بيرن.', 'الكل خرج… إلا واحدة.'];
+    // a hook, not a spoiler: the theme of the film without a word of its plot
+    const lines = ['فيه حكايات… بتتسمع.', 'وفيه حكايات…', '…بتتشاف.'];
     const toAr = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
     let target = 0;
     let shown = 0;
     let line = -1;
+    // ---- the loader's sound: a low suspense bed and a clock, a soft tick for each block,
+    // and a rise into a hit when it's ready. Browsers only allow sound after a tap,
+    // so it starts on the first tap anywhere (or on the sound button).
+    let bed: Handle[] = [];
+    let soundOn = false;
+    let litBefore = 0;
+    const soundBtn = $('.ld-sound');
+    const startSound = async () => {
+      if (soundOn || !el.isConnected) return;
+      await unlock();
+      if (leaving || !el.isConnected) return;
+      soundOn = true;
+      soundBtn.classList.add('is-on');
+      bed = [
+        play(ASSETS.audio.scene.drone, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.4 }),
+        play(ASSETS.audio.scene.wallClock, null, { channel: 'ambience', loop: true, volume: 0.3 }),
+      ];
+    };
+    let leaving = false;
+    stopLoaderSound = (ms = 700) => {
+      leaving = true;
+      bed.forEach((h) => h.stop(ms));
+      bed = [];
+    };
+    const onFirstTap = () => void startSound();
+    for (const ev of ['pointerdown', 'keydown', 'touchstart'] as const) window.addEventListener(ev, onFirstTap, { once: true, passive: true });
+    soundBtn.addEventListener('click', onFirstTap);
     const say = (text: string) => {
       gsap.to(tease, {
         opacity: 0,
@@ -140,6 +174,8 @@ export function runLeader(): Promise<void> {
       load.style.setProperty('--k', shown.toFixed(4));
       const lit = Math.round(shown * blocks.length);
       blocks.forEach((b, i) => b.classList.toggle('on', i < lit));
+      if (soundOn && lit > litBefore) play(ASSETS.audio.scene.key, 'tick', { volume: 0.22 + (lit / blocks.length) * 0.2 });
+      litBefore = lit;
       if (shown < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -147,13 +183,19 @@ export function runLeader(): Promise<void> {
     await preloadCritical((k) => (target = k));
     target = 1;
     // long enough for the hook to land, even on a fast connection
-    const minMs = isReduced() ? 800 : lines.length * 1900 + 200;
+    const minMs = isReduced() ? 800 : lines.length * 1900 + 400;
     await wait(Math.max(0, minMs - (performance.now() - started)));
     while (shown < 1) await wait(50);
     cancelAnimationFrame(raf);
     clearInterval(teaser);
+    // a rise… then the hit, on the flash
+    if (soundOn) {
+      play(ASSETS.audio.scene.riser, null, { volume: 0.55 });
+      await wait(1400);
+      play(ASSETS.audio.scene.impact, 'titleHit', { volume: 0.75 });
+    }
     load.classList.add('is-ready');
-    say('حكايتها بتبدأ… دلوقتي.');
+    say('جاهز تشوفها؟');
     await gsap.to($('.ld-progress'), { opacity: 0, y: -6, duration: 0.5, delay: 0.5 });
     $('.ld-progress').remove();
   }
