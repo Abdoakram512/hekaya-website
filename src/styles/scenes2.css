@@ -1088,3 +1088,144 @@
 .cr-roll .cr-role:empty {
   display: none;
 }
+
+/* ===== 11 The developers: two spotlights on a dark stage ===== */
+.dv {
+  background: radial-gradient(70% 60% at 50% 70%, #17120c 0%, #090706 60%, #000 100%);
+  overflow: hidden;
+}
+.dv-floor {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 30%;
+  background: linear-gradient(to top, rgba(242, 181, 68, 0.06), transparent);
+}
+.dv-title {
+  position: absolute;
+  top: 4vh;
+  inset-inline: 0;
+  margin: 0;
+  text-align: center;
+  font: 700 clamp(30px, 4.6vw, 64px) var(--font-title);
+  color: var(--gold);
+  opacity: 0;
+}
+.dv-people {
+  position: absolute;
+  inset: 20vh 0 24vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: clamp(1.5rem, 8vw, 9rem);
+}
+.dv-person {
+  position: relative;
+  margin: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+.dv-person img {
+  position: relative;
+  z-index: 1;
+  height: calc(100% - 5.5rem);
+  width: auto;
+  object-fit: contain;
+  /* lit to match the film: a warm grade and a thin golden rim — the person is not altered */
+  filter: brightness(0.16) saturate(0.4) drop-shadow(0 0 1px rgba(255, 214, 150, 0.15));
+  transform: translateY(8px) scale(0.98);
+  transition:
+    filter 1.4s var(--ease-film),
+    transform 1.6s var(--ease-film);
+}
+.dv-person.is-lit img {
+  filter: brightness(1.02) contrast(1.04) saturate(0.96) sepia(0.06) drop-shadow(0 0 1.5px rgba(255, 214, 150, 0.7))
+    drop-shadow(0 0 26px rgba(242, 181, 68, 0.22)) drop-shadow(0 24px 22px rgba(0, 0, 0, 0.55));
+  transform: none;
+}
+/* the spotlight: a soft cone from above and a pool of light on the floor */
+.dv-beam {
+  position: absolute;
+  inset: -20vh -40% 3.5rem;
+  background:
+    radial-gradient(42% 7% at 50% 100%, rgba(255, 214, 150, 0.32), transparent 70%),
+    linear-gradient(to bottom, rgba(255, 220, 160, 0.16), rgba(255, 220, 160, 0.05) 70%, transparent);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+.dv-person.is-lit .dv-beam {
+  opacity: 1;
+}
+.dv-person figcaption {
+  position: relative;
+  z-index: 2;
+  margin-top: 0.8rem;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.9s 0.4s,
+    transform 0.9s 0.4s;
+}
+.dv-person.is-lit figcaption {
+  opacity: 1;
+  transform: none;
+}
+.dv-person strong {
+  display: block;
+  font: 700 clamp(28px, 3.4vw, 48px) / 1.2 var(--font-title);
+  color: var(--cream);
+}
+.dv-person figcaption span {
+  font-size: clamp(16px, 1.4vw, 20px);
+  color: var(--gold-soft);
+}
+.dv-contact {
+  position: absolute;
+  bottom: 12.5vh;
+  inset-inline: 0;
+  margin: 0 auto;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.7rem 1.4rem;
+  border: 1px solid rgba(242, 181, 68, 0.45);
+  border-radius: 999px;
+  background: rgba(11, 10, 18, 0.75);
+  opacity: 0;
+  z-index: 3;
+}
+.dv-contact span {
+  color: var(--cream-dim);
+  font-size: clamp(16px, 1.3vw, 19px);
+}
+.dv-contact a {
+  font: 600 clamp(20px, 1.8vw, 26px) var(--font-mono);
+  color: var(--gold);
+  text-decoration: none;
+  letter-spacing: 0.04em;
+}
+.dv-contact a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 720px) {
+  .dv-title {
+    top: 12vh;
+  }
+  .dv-people {
+    inset: 21vh 0 22vh;
+    gap: 0.6rem;
+  }
+  .dv-person img {
+    height: calc(100% - 4.6rem);
+  }
+  .dv-contact {
+    bottom: 6.5rem;
+  }
+}

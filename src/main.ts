@@ -1,4 +1,5 @@
 // Self-hosted Arabic fonts (no external requests, identical on every device)
+import { developersScene } from './scenes/11-developers';
 import { ASSETS } from './core/assets';
 import { warmClips } from './core/clip';
 import { warmSounds } from './core/audio';
@@ -71,6 +72,7 @@ new SceneManager(app).add(
   signQuiz(),
   endCredits(),
   postCredits(),
+  developersScene(),
 ).mount();
 initTransitions();
 

@@ -1,0 +1,21 @@
+{
+ "audio": "audio/narration/n10.mp3",
+ "voice": "ElevenLabs · Walaa Sarhan (Egyptian Arabic, female) · eleven_v4, expressive",
+ "cues": [
+  {
+   "start": 0.0,
+   "end": 1.02,
+   "text": "ورا الشاشة…"
+  },
+  {
+   "start": 1.02,
+   "end": 2.86,
+   "text": "مطوّرين المشروع."
+  },
+  {
+   "start": 2.86,
+   "end": 5.32,
+   "text": "أكرم… وأبو القاسم."
+  }
+ ]
+}

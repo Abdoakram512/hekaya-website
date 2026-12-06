@@ -27,5 +27,15 @@ export const credits = {
   ] as Student[],
 };
 
+/** The two developers of the project (a section of their own after the film). */
+export const developers = {
+  title: 'مطوّرين المشروع',
+  people: [
+    { name: 'أكرم', role: 'مطوّر المشروع', slug: 'akram' },
+    { name: 'أبو القاسم', role: 'مطوّر المشروع', slug: 'abulqasem' },
+  ],
+  phone: '01115240237',
+};
+
 /** Line under the presenters, e.g. «كلية … · جامعة …» — empty until confirmed. */
 export const affiliation = (): string => [credits.faculty, credits.university].filter(Boolean).join(' · ');

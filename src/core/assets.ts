@@ -52,6 +52,7 @@ export const ASSETS = {
   team: {
     signName: (slug: string) => `signs/names/${slug}.webm`,
     portrait: (slug: string) => `img/team/${slug}.webp`,
+    developer: (slug: string) => `img/team/dev-${slug}.webp`,
   },
   postCredits: 'video/post-credits.mp4',
   vr: { classroom360: 'img/360/classroom-360.webp', classroomPano: 'img/360/classroom-pano.webp' },
@@ -75,6 +76,7 @@ export const ASSETS = {
       n04: 'audio/narration/n04.mp3',
       n06: 'audio/narration/n06.mp3',
       n09: 'audio/narration/n09.mp3',
+      n10: 'audio/narration/n10.mp3',
     },
     sfx: {
       leaderTick: 'audio/sfx/leader-tick.mp3',
@@ -118,6 +120,7 @@ export const ASSETS = {
       muffled: 'audio/scenes/muffled.mp3',
       footsteps: 'audio/scenes/footsteps.mp3',
       chime: 'audio/scenes/chime.mp3',
+      spotlight: 'audio/scenes/spotlight.mp3',
       digit: 'audio/scenes/digit.mp3',
       key: 'audio/scenes/key.mp3',
       headset: 'audio/scenes/headset.mp3',
@@ -133,6 +136,7 @@ export const ASSETS = {
     n04: 'subtitles/n04.json',
     n06: 'subtitles/n06.json',
     n09: 'subtitles/n09.json',
+    n10: 'subtitles/n10.json',
   },
 } as const;
 
