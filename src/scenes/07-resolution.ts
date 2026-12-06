@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { isReduced } from '../core/motion';
 import { Clip } from '../core/clip';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
@@ -34,6 +35,13 @@ export function resolution(): Scene {
   const seen = narrationBeat(ASSETS.audio.narration.n07, ASSETS.subtitles.n07, ["الإنذار… رجع تاني.", "المرة دي… مريم رفعت عينها.", "وشافت النور!", "شافت علامة الخروج… ومشيت مع زمايلها لحد نقطة التجمع.", "مريم ما سمعتش الإنذار… بس شافته."], 0.12);
   const clipSound = new ScrubSound(ASSETS.audio.scene.resolution, { volume: 0.9 });
   const clip = new Clip(() => video, clipSound);
+  let pushing = false;
+  const unpush = () => {
+    if (!video) return;
+    pushing = false;
+    gsap.killTweensOf(video);
+    gsap.set(video, { scale: 1 });
+  };
   // where the red light sits in the generated clip (fraction of the frame)
   const LIGHT = { x: 0.401, y: 0.108 };
 
@@ -96,6 +104,13 @@ export function resolution(): Scene {
       void mediaImage(ASSETS.coldOpen.mariamLayer, mariam.querySelector('img')!, mariam.querySelector('svg'), stage);
       void mediaVideo(ASSETS.resolution.video, world, 'layer co-drill').then((v) => {
         video = v;
+        // when the clip has played out, the camera keeps creeping in on Mariam as she heads for the door,
+        // so the last frame never looks frozen while the narrator finishes
+        v?.addEventListener('ended', () => {
+          if (!v || isReduced()) return;
+          pushing = true;
+          gsap.to(v, { scale: 1.14, duration: 14, ease: 'sine.out', transformOrigin: '57% 62%' });
+        });
         // the clip is the whole shot: the same classroom, Mariam at her blocks, the light, the walk to the door
         if (v) stage.classList.add('rs-clip');
       });
@@ -105,7 +120,8 @@ export function resolution(): Scene {
       letterbox.open(video ? 1.85 : 2.39);
       restore(100);
     },
-    leave() {
+    leave(dir) {
+      if (dir < 0) unpush();
       clock.show(false);
       alarm?.stop(400);
       room?.stop(400);
@@ -162,6 +178,8 @@ export function resolution(): Scene {
       if (video) {
         gsap.set(video, { opacity: p < 0.46 ? 1 : 0 });
         clip.update(range(p, 0.14, 0.45), p >= 0.14 && p < 0.45);
+        // back before the end of the clip: the camera returns to the wide frame
+        if (pushing && p < 0.42 && video.currentTime < video.duration - 0.2) unpush();
       }
 
       // assembly point
