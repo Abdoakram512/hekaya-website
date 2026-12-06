@@ -5,6 +5,7 @@ import { ASSETS } from '../core/assets';
 import { film } from '../core/film-ui';
 import { setState } from '../core/state';
 import { isReduced } from '../core/motion';
+import { preloadCritical } from '../core/preload';
 
 const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥'];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -21,7 +22,22 @@ export function runLeader(): Promise<void> {
   const el = document.createElement('div');
   el.className = 'leader';
   el.innerHTML = `
-    <div class="leader__gate">
+    <div class="leader__load">
+      <div class="ld-glow" aria-hidden="true"></div>
+      <p class="ld-kicker">تجربة سينمائية</p>
+      <h1 class="ld-logo" aria-label="حكاية">
+        <span class="ld-logo__ghost" aria-hidden="true">حكاية</span>
+        <span class="ld-logo__fill" aria-hidden="true">حكاية</span>
+      </h1>
+      <div class="ld-slot">
+        <div class="ld-progress">
+          <div class="ld-blocks" aria-hidden="true">${'<i></i>'.repeat(12)}</div>
+          <p class="ld-pct" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">٠٪</p>
+        </div>
+      </div>
+      <p class="ld-tease" aria-live="polite"></p>
+    </div>
+    <div class="leader__gate" hidden>
       <p class="leader__hint">لأفضل تجربة: شغّل الصوت وافتح الشاشة كاملة</p>
       <button class="btn-gold leader__start">ابدأ العرض</button>
     </div>
@@ -48,14 +64,25 @@ export function runLeader(): Promise<void> {
 
   const $ = <T extends HTMLElement>(s: string) => el.querySelector(s) as T;
 
+  // the loader: the opening's pictures, clip, voice and first sounds load while the hook plays
+  const ready = runLoader();
+
   return new Promise((resolve) => {
+    void ready.then(() => {
+      // the start button takes the place of the progress, under the logo
+      const gate = $('.leader__gate');
+      $('.ld-slot').appendChild(gate);
+      gate.hidden = false;
+      gsap.fromTo(gate, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out' });
+      $<HTMLButtonElement>('.leader__start').focus({ preventScroll: true });
+    });
     $('.leader__start').addEventListener(
       'click',
       async () => {
         await unlock();
         const projector = play(ASSETS.audio.sfx.projector, 'projector', { loop: true, volume: 0.6 });
         film.scratches(true);
-        await fade($('.leader__gate'), false);
+        await fade($('.leader__load'), false);
         await countdown(projector);
         await warning();
         await askName();
@@ -75,6 +102,61 @@ export function runLeader(): Promise<void> {
       { once: true },
     );
   });
+
+  async function runLoader(): Promise<void> {
+    const load = $('.leader__load');
+    const pct = $('.ld-pct');
+    const blocks = [...el.querySelectorAll<HTMLElement>('.ld-blocks i')];
+    const tease = $('.ld-tease');
+    const lines = ['الساعة \u2066١٠:٤٢\u2069…', 'يوم عادي… في فصل عادي.', 'وفجأة… الإنذار بيرن.', 'الكل خرج… إلا واحدة.'];
+    const toAr = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
+    let target = 0;
+    let shown = 0;
+    let line = -1;
+    const say = (text: string) => {
+      gsap.to(tease, {
+        opacity: 0,
+        filter: 'blur(6px)',
+        duration: 0.25,
+        onComplete: () => {
+          tease.textContent = text;
+          gsap.to(tease, { opacity: 1, filter: 'blur(0px)', duration: 0.45 });
+        },
+      });
+    };
+    const nextLine = () => {
+      if (line < lines.length - 1) say(lines[++line]);
+    };
+    nextLine();
+    const teaser = window.setInterval(nextLine, 1900);
+    // the shown number eases toward the real progress, so it never jumps
+    let raf = 0;
+    const tick = () => {
+      shown += (target - shown) * 0.08;
+      if (target >= 1 && 1 - shown < 0.004) shown = 1;
+      const v = Math.round(shown * 100);
+      pct.textContent = `${toAr(v)}٪`;
+      pct.setAttribute('aria-valuenow', String(v));
+      load.style.setProperty('--k', shown.toFixed(4));
+      const lit = Math.round(shown * blocks.length);
+      blocks.forEach((b, i) => b.classList.toggle('on', i < lit));
+      if (shown < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const started = performance.now();
+    await preloadCritical((k) => (target = k));
+    target = 1;
+    // long enough for the hook to land, even on a fast connection
+    const minMs = isReduced() ? 800 : lines.length * 1900 + 200;
+    await wait(Math.max(0, minMs - (performance.now() - started)));
+    while (shown < 1) await wait(50);
+    cancelAnimationFrame(raf);
+    clearInterval(teaser);
+    load.classList.add('is-ready');
+    say('حكايتها بتبدأ… دلوقتي.');
+    await gsap.to($('.ld-progress'), { opacity: 0, y: -6, duration: 0.5, delay: 0.5 });
+    $('.ld-progress').remove();
+  }
 
   async function fade(node: HTMLElement, show: boolean) {
     if (show) {
