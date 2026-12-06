@@ -89,12 +89,13 @@ export function duck(on: boolean): void {
 }
 
 export const isSilenced = (): boolean => silenced;
-export const narrationVolume = (): number => (silenced ? 0 : channelVol.narration);
+// the narrator is never silenced: the film's silences are for the world, she speaks over them
+export const narrationVolume = (): number => channelVol.narration;
 
 /** Fade ALL channels to 0 — the film's silence. */
 export function silence(ms = 150): void {
   silenced = true;
-  active.forEach((h) => h.setVolume(0, ms));
+  active.forEach((h) => h.channel !== 'narration' && h.setVolume(0, ms));
 }
 
 /** Bring sound back after a silence. */
@@ -176,7 +177,7 @@ function playFile(path: string, vol: number, loop: boolean, onEnd: () => void): 
 /** For narration: returns the Howl so subtitles can sync to seek(). */
 export async function playNarration(path: string): Promise<Howl | null> {
   if (!(await exists(path))) return null;
-  const vol = silenced ? 0 : channelVol.narration;
+  const vol = channelVol.narration;
   // HTML5 audio: the narrator bypasses the duck bus that lowers everything else under her voice
   const howl = new Howl({ src: [url(path)], volume: vol, html5: true });
   howl.play();

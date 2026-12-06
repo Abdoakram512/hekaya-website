@@ -1,4 +1,5 @@
 // Self-hosted Arabic fonts (no external requests, identical on every device)
+import { initQuality } from './core/quality';
 import '@fontsource/reem-kufi/500.css';
 import '@fontsource/reem-kufi/700.css';
 import '@fontsource/ibm-plex-sans-arabic/300.css';
@@ -42,6 +43,7 @@ window.scrollTo(0, 0);
 initMotion();
 initLenis();
 initLetterbox();
+initQuality();
 initGrain();
 initVhs();
 initTimeline();

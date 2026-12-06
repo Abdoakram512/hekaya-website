@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { tier } from './quality';
 import { onVelocity, scrollToScene } from './lenis';
 import { setMuted } from './audio';
 import { setState, state } from './state';
@@ -55,20 +56,31 @@ export function initGrain(): void {
   };
   resize();
   window.addEventListener('resize', resize);
+  // a few noise frames computed once and cycled: no per-frame allocation (cheap on phones)
+  let frames: ImageData[] = [];
+  const build = () => {
+    const { width: w, height: h } = grainCanvas;
+    frames = Array.from({ length: 6 }, () => {
+      const img = g.createImageData(w, h);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        d[i] = d[i + 1] = d[i + 2] = (Math.random() * 255) | 0;
+        d[i + 3] = 255;
+      }
+      return img;
+    });
+  };
+  build();
+  window.addEventListener('resize', build);
   let last = 0;
+  let f = 0;
   const draw = (t: number) => {
     requestAnimationFrame(draw);
-    if (isReduced() || t - last < 1000 / 24) return; // 24fps like film
+    const fps = tier === 0 ? 24 : tier === 1 ? 12 : 0; // film speed on desktop, half on phones, still at minimum
+    if (isReduced() || !fps || document.hidden || t - last < 1000 / fps) return;
     last = t;
-    const { width: w, height: h } = grainCanvas;
-    const img = g.createImageData(w, h);
-    const d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const n = (Math.random() * 255) | 0;
-      d[i] = d[i + 1] = d[i + 2] = n;
-      d[i + 3] = 255;
-    }
-    g.putImageData(img, 0, 0);
+    if (frames[0]?.width !== grainCanvas.width) build();
+    g.putImageData(frames[f++ % frames.length], 0, 0);
   };
   requestAnimationFrame(draw);
 

@@ -60,7 +60,12 @@ export function title(): Scene {
         '--sweep': `${-40 + range(p, 0.05, 0.42) * 180}%`,
       });
       gsap.set(tagline, { opacity: range(p, 0.2, 0.28) * (1 - out), y: (1 - range(p, 0.2, 0.28)) * 12 });
-      if (lastP < 0.12 && p >= 0.12) play(ASSETS.audio.sfx.titleHit, 'titleHit', { volume: 0.9 });
+      // the title lands on a real cinematic hit, after a short rise
+      if (lastP < 0.03 && p >= 0.03) play(ASSETS.audio.scene.riser, null, { volume: 0.5 });
+      if (lastP < 0.12 && p >= 0.12) {
+        play(ASSETS.audio.scene.impact, 'titleHit', { volume: 0.95 });
+        play(ASSETS.audio.sfx.titleHit, null, { volume: 0.4 });
+      }
       if (p > 0.45) signNarrator.collapse();
       else if (p > 0.02) signNarrator.expand();
 

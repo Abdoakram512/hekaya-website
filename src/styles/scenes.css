@@ -667,8 +667,13 @@ body.reduced .pr-shot--nurse #bubble {
     max-width: none;
     left: calc(55% - 100svh * 16 / 9 * 0.76);
   }
+  /* portrait: the art is panned so Mariam's face sits near the centre of the phone */
   .co .layer > img {
-    object-position: 76% 50%;
+    object-position: 92% 50%;
+  }
+  .co .co-empty,
+  .co .co-mariam-empty {
+    object-position: 72% 50%;
   }
   .co-world {
     transform-origin: 55% 70%;
@@ -748,5 +753,33 @@ body.reduced .pr-shot--nurse #bubble {
   object-fit: cover;
   width: 100%;
   height: 100%;
+  pointer-events: none;
+}
+
+/* Mariam is alive: she breathes while she builds (the cut-out never travels, it only breathes) */
+@keyframes mariam-breathe {
+  0%, 100% { transform: scale(1, 1) translateY(0); }
+  45% { transform: scale(1.004, 1.009) translateY(-0.15%); }
+}
+.co-mariam > img,
+.co-mariam-empty {
+  animation: mariam-breathe 3.8s ease-in-out infinite;
+}
+.co-mariam > img {
+  transform-origin: 78% 96%;
+}
+.co-mariam-empty {
+  transform-origin: 66% 96%;
+}
+body.reduced .co-mariam > img,
+body.reduced .co-mariam-empty {
+  animation: none;
+}
+
+.co-face {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  margin: -1px 0 0 -1px;
   pointer-events: none;
 }

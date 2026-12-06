@@ -128,7 +128,12 @@ export function resolution(): Scene {
       gsap.set(light, { opacity: alarmOn ? 1 : 0 });
       // …but this time it turns warm gold once she has followed it
       light.classList.toggle('is-gold', p >= 0.38);
-      if (crossed(0.1)) alarm = play(ASSETS.audio.sfx.alarm, 'alarm', { loop: true, volume: 0.6 });
+      // the same alarm as the opening: it starts at once, full level — no fade-in
+      if (crossed(0.1)) alarm = play(ASSETS.audio.scene.alarmReal, 'alarm', { loop: true, volume: 0.95 });
+      // the class walks out in order
+      if (crossed(0.3)) play(ASSETS.audio.scene.footsteps, null, { volume: 0.7 });
+      // at the assembly point the score finally opens: the one warm musical moment of the film
+      if (crossed(0.47)) play(ASSETS.audio.scene.reveal, null, { channel: 'music', volume: 0.8 });
       if (crossedBack(0.1) || crossed(0.45)) {
         alarm?.stop(500);
         alarm = null;

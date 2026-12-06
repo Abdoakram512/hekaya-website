@@ -15,6 +15,18 @@ const FREEZE_TEXT = 'مريم ما سمعتش الإنذار.';
 /** Where Mariam sits when real images replace the drawing (fraction of the stage). */
 const MARIAM_FALLBACK_POS = { x: 0.76, y: 0.66 };
 
+/** A point given in image fractions, mapped through object-fit: cover into the element's own (untransformed) box. */
+function coverPoint(el: HTMLImageElement, fx: number, fy: number): { x: number; y: number } | null {
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  const nw = el.naturalWidth;
+  const nh = el.naturalHeight;
+  if (!w || !h || !nw || !nh) return null;
+  const k = Math.max(w / nw, h / nh);
+  const [px, py] = getComputedStyle(el).objectPosition.split(' ').map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : 0.5));
+  return { x: (w - nw * k) * px + fx * nw * k, y: (h - nh * k) * py + fy * nh * k };
+}
+
 export function coldOpen(): Scene {
   let stage: HTMLElement;
   let world: HTMLElement;
@@ -46,7 +58,11 @@ export function coldOpen(): Scene {
   const crossed = (p: number, at: number) => lastP < at && p >= at;
   // the narrator opens the film over the clock, and returns when Mariam is found alone
   const intro = narrationBeat(ASSETS.audio.narration.n01, ASSETS.subtitles.n01, ["استنى… بص على الساعة.", "عشرة… واتنين وأربعين دقيقة.", "يوم عادي… في فصل عادي.", "مريم قاعدة في مكانها… بتبني قطة من المكعبات… حتة… حتة.", "بس بعد ثواني… كل حاجة هتتغيّر."], 0.015);
-  const alone = narrationBeat(ASSETS.audio.narration.n01b, ASSETS.subtitles.n01b, ["الإنذار بيرن… الكل قام… الكل خرج.", "ومريم؟", "لسه مكانها. مريم… ما سمعتش الإنذار."], 0.8);
+  const alone = narrationBeat(ASSETS.audio.narration.n01b, ASSETS.subtitles.n01b, ["الإنذار بيرن… الكل قام… الكل خرج.", "ومريم؟", "لسه… قاعدة في مكانها.", "مريم… ما سمعتش الإنذار."], 0.8);
+  let typedShown = 0;
+  let faceMark: HTMLElement;
+  let muffled: Handle | null = null;
+  let drone: Handle | null = null;
   let emptyRoom: HTMLImageElement;
   let mariamAlone: HTMLImageElement;
   let hasEmpty = false;
@@ -54,18 +70,9 @@ export function coldOpen(): Scene {
   const crossedBack = (p: number, at: number) => lastP >= at && p < at;
 
   function mariamCenter() {
-    if (hasEmpty && lastP >= 0.45) {
-      // her head in the empty-room frame (fractions of the frame)
-      const r = mariamAlone.getBoundingClientRect();
-      return { x: r.left + r.width * 0.665, y: r.top + r.height * 0.56 };
-    }
-    const g = mariam.querySelector('#mariam') as SVGGElement | null;
-    if (g) {
-      const r = g.getBoundingClientRect();
-      return { x: r.left + r.width * 0.62, y: r.top + r.height * 0.3 };
-    }
-    const s = stage.getBoundingClientRect();
-    return { x: s.width * MARIAM_FALLBACK_POS.x, y: s.height * MARIAM_FALLBACK_POS.y };
+    // a marker that rides inside the camera-moved world, placed on her face every frame
+    const r = faceMark.getBoundingClientRect();
+    return { x: r.left + 1, y: r.top + 1 };
   }
 
   function applyLight() {
@@ -150,6 +157,7 @@ export function coldOpen(): Scene {
           </div>
           <div class="layer co-mariam"><img alt="" hidden />${mariamLayer}</div>
           <img class="layer co-mariam-empty" alt="" hidden />
+          <i class="co-face" aria-hidden="true"></i>
         </div>
         <div class="co-dark" aria-hidden="true"></div>
         <div class="co-freeze" aria-hidden="true"></div>
@@ -182,6 +190,7 @@ export function coldOpen(): Scene {
       // After the drill: the same room, empty, with Mariam still at her blocks (one frame, so nothing slides apart)
       emptyRoom = stage.querySelector('.co-empty')!;
       mariamAlone = stage.querySelector('.co-mariam-empty')!;
+      faceMark = stage.querySelector('.co-face')!;
       void exists(ASSETS.coldOpen.classroomEmpty).then((ok) => {
         if (!ok) return;
         emptyRoom.src = url(ASSETS.coldOpen.classroomEmpty);
@@ -208,6 +217,10 @@ export function coldOpen(): Scene {
       alarm?.stop(600);
       room = alarm = null;
       drillSound.stop();
+      muffled?.stop(300);
+      drone?.stop(300);
+      muffled = drone = null;
+      typedShown = 0;
       stopNarration();
       intro.reset();
       alone.reset();
@@ -221,6 +234,12 @@ export function coldOpen(): Scene {
       alone(p);
       // ---- Beat 1: black + typewriter time + clock
       const typed = Math.round(range(p, 0.015, 0.08) * TIME_TEXT.length);
+      // each character lands with its own sound: a soft key for letters, a crisp digital beep for the time
+      if (typed > typedShown && !isPassing()) {
+        const ch = TIME_TEXT[typed - 1] ?? '';
+        play(/[٠-٩:]/.test(ch) ? ASSETS.audio.scene.digit : ASSETS.audio.scene.key, 'tick', { volume: /[٠-٩:]/.test(ch) ? 0.55 : 0.32 });
+      }
+      typedShown = typed;
       timeText.textContent = TIME_TEXT.slice(0, typed);
       gsap.set(black, { opacity: p < 0.1 ? 1 : 1 - range(p, 0.1, 0.14) }); // no black tail: the film dissolves into the title
       gsap.set(timeText, { opacity: p < 0.1 ? 1 : 0 });
@@ -228,9 +247,38 @@ export function coldOpen(): Scene {
       const sec = 7 + range(p, 0.06, 0.95) * 24;
       if (clock.set(sec) && p < 0.45 && p > 0.06) play(ASSETS.audio.sfx.clockTick, 'tick', { volume: 0.7 });
 
-      // ---- Beat 2: classroom, parallax push-in
-      const push = range(p, 0.1, 0.8);
-      gsap.set(world, { scale: 1 + push * 0.08 + range(p, 0.8, 0.86) * 0.04 });
+      // ---- Camera: it stays on Mariam. Wide on the room → slow push to a medium shot of her →
+      // the alarm knocks it back (a short shake) → slow push on her, alone, after everyone has gone.
+      const io = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+      let cam = 1;
+      if (p < 0.29) cam = 1 + io(range(p, 0.11, 0.29)) * 0.55;
+      else if (p < 0.45) cam = 1.55 - io(range(p, 0.29, 0.315)) * 0.47;
+      else cam = 1.08 + io(range(p, 0.45, 0.8)) * 0.36 + range(p, 0.8, 0.86) * 0.04;
+      const shakeK = p >= 0.3 && p < 0.34 && !isReduced() ? 1 - range(p, 0.3, 0.34) : 0;
+      // where Mariam's face is in the unscaled frame (layout geometry, never the moving camera)
+      const isAlone = hasEmpty && p >= 0.45;
+      const faceImg = isAlone ? mariamAlone : mariam.querySelector<HTMLImageElement>('img:not([hidden])');
+      const f = (faceImg && coverPoint(faceImg, isAlone ? 0.665 : 0.82, isAlone ? 0.56 : 0.58)) || {
+        x: innerWidth * MARIAM_FALLBACK_POS.x,
+        y: innerHeight * MARIAM_FALLBACK_POS.y,
+      };
+      // reframe: scale around her face, then slide her toward the frame's sweet spot,
+      // never so far that the edge of the picture shows
+      faceMark.style.left = `${f.x}px`;
+      faceMark.style.top = `${f.y}px`;
+      const k = Math.min(1, (cam - 1) / 0.3);
+      const W = innerWidth;
+      const H = innerHeight;
+      const tx = W * (W < 820 ? 0.5 : 0.6);
+      const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+      const dx = clamp((tx - f.x) * k, -(W - f.x) * (cam - 1), f.x * (cam - 1));
+      const dy = clamp((H * 0.5 - f.y) * k, -(H - f.y) * (cam - 1), f.y * (cam - 1));
+      gsap.set(world, {
+        scale: cam,
+        x: dx + Math.sin(p * 900) * 7 * shakeK,
+        y: dy + Math.cos(p * 1300) * 5 * shakeK,
+        transformOrigin: `${f.x}px ${f.y}px`,
+      });
       if (crossed(p, 0.12)) {
         room = play(ASSETS.audio.ambience.roomTone, 'roomTone', { channel: 'ambience', loop: true });
         caption('مريم بتبني قطة من المكعبات.', 3000);
@@ -253,7 +301,9 @@ export function coldOpen(): Scene {
       }
       drillSound.update(range(p, 0.3, 0.45), p >= 0.3 && p < 0.45);
       if (crossed(p, 0.3)) {
-        alarm = play(ASSETS.audio.sfx.alarm, 'alarm', { loop: true, volume: 0.9 });
+        // the drill hits at once: a real school fire bell, full level, and a low impact under the cut
+        alarm = play(ASSETS.audio.scene.alarmReal, 'alarm', { loop: true, volume: 1 });
+        play(ASSETS.audio.scene.impact, null, { volume: 0.7 });
         caption('تدريب طوارئ… الكل بيقف في صف ورا المعلمة.', 3200);
         if (!vibrated && 'vibrate' in navigator) {
           vibrated = true;
@@ -286,10 +336,26 @@ export function coldOpen(): Scene {
         silence(150);
         silenceOn = true;
         caption('(صمت)', 2600);
+        // what Mariam hears: almost nothing — the world through cotton
+        muffled = play(ASSETS.audio.scene.muffled, null, { channel: 'ambience', loop: true, volume: 0.5, ignoreSilence: true });
       }
       if (crossedBack(p, 0.45)) {
         restore(200);
         silenceOn = false;
+        muffled?.stop(300);
+        muffled = null;
+      }
+      // the search in the dark: a low, slow pulse of tension
+      if (crossed(p, 0.6)) drone = play(ASSETS.audio.scene.drone, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.55, ignoreSilence: true });
+      if (crossedBack(p, 0.6) || crossed(p, 0.8)) {
+        drone?.stop(p >= 0.8 ? 120 : 400);
+        drone = null;
+      }
+      // the freeze is true silence — only the narrator's voice
+      if (crossed(p, 0.8)) {
+        muffled?.stop(120);
+        muffled = null;
+        play(ASSETS.audio.scene.impact, null, { volume: 0.45, ignoreSilence: true });
       }
 
       // ---- Beat 5: dark + flashlight

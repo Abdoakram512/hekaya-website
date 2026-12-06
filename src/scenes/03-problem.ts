@@ -22,6 +22,7 @@ export function problem(): Scene {
   const videos: (HTMLVideoElement | null)[] = [null, null, null];
   let finalLine: HTMLElement;
   let drone: Handle | null = null;
+  let ward: Handle | null = null;
   let lastP = 0;
   let activeShot = -1;
   let knock: number | undefined;
@@ -76,6 +77,8 @@ export function problem(): Scene {
       timeline.show(true);
     },
     leave() {
+      ward?.stop(300);
+      ward = null;
       drone?.stop(500);
       drone = null;
       setShot(-1);
@@ -101,6 +104,13 @@ export function problem(): Scene {
         if (v?.duration && i === idx) v.currentTime = k * v.duration;
         shotSounds[i].update(k, i === idx);
       });
+      // the nurse's shot lives in a hospital: a heart monitor keeps time under her call
+      const inWard = idx === 0;
+      if (inWard && !ward) ward = play(ASSETS.audio.scene.hospital, null, { channel: 'ambience', loop: true, volume: 0.45 });
+      if (!inWard && ward) {
+        ward.stop(350);
+        ward = null;
+      }
       if (lastP < 0.08 && p >= 0.08 && !drone) drone = play(ASSETS.audio.ambience.lowDrone, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.25 });
       if (lastP >= 0.08 && p < 0.08) {
         drone?.stop(400);

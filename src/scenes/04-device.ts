@@ -233,7 +233,8 @@ export function device(): Scene {
 
       gsap.set(putOn, { opacity: range(p, 0.7, 0.76) * (1 - range(p, 0.86, 0.9)) });
       gsap.set(blackout, { opacity: range(p, 0.93, 0.96) });
-      if (lastP < 0.95 && p >= 0.95) play(ASSETS.audio.sfx.click, 'click', { volume: 0.9 });
+      // the headset goes on: a plastic click, the strap, the device waking — then darkness
+      if (lastP < 0.93 && p >= 0.93) play(ASSETS.audio.scene.headset, 'click', { volume: 0.9 });
       lastP = p;
     },
   };

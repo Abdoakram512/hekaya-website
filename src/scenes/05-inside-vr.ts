@@ -104,7 +104,7 @@ export function insideVr(): Scene {
     if (h.found) return;
     h.found = true;
     addSticker(`vr-${h.id}`);
-    play(null, 'chime', { volume: 0.7 });
+    play(ASSETS.audio.scene.chime, 'chime', { volume: 0.7 });
     ripple(innerWidth / 2, innerHeight / 2, 2);
     if (h.plane) gsap.to((h.plane.material as THREE.MeshBasicMaterial), { opacity: 1, duration: 0.6 });
     counter.textContent = `شفت ${toAr(found())} من ${toAr(HOTSPOTS.length)}`;

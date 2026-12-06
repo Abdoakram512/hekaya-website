@@ -10,6 +10,7 @@ import { scrollToScene } from '../core/lenis';
 import { setState, state } from '../core/state';
 import { affiliation, credits } from '../content/credits';
 
+const ar = (n: number) => String(n).padStart(2, '0').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 const initials = (name: string) =>
   name
     .replace(/[\[\]]/g, '')
@@ -26,6 +27,9 @@ export function endCredits(): Scene {
   let theEnd: HTMLElement;
   let idleHint: HTMLElement;
   let music: Handle | null = null;
+  let room: Handle | null = null;
+  let shown = -2;
+  let endCued = false;
   let narrated = false;
   let idle: number | undefined;
   const revealed = new Set<HTMLElement>();
@@ -55,8 +59,9 @@ export function endCredits(): Scene {
     } else setTimeout(write, 500);
   };
 
-  const block = (name: string, slug: string, cls = '') => `
+  const block = (name: string, slug: string, cls = '', n = '') => `
     <div class="cr-block ${cls}" data-slug="${slug}">
+      <span class="cr-count">${n}</span>
       <div class="cr-sign">
         <video muted playsinline preload="none" aria-hidden="true"></video>
         <span class="cr-initials">${initials(name)}</span>
@@ -78,10 +83,8 @@ export function endCredits(): Scene {
       stage.innerHTML = `
         <div class="cr-roll">
           <p class="cr-open">والحكاية دي… ليها أبطال</p>
-          ${credits.students.map((s) => block(s.name, s.slug)).join('')}
-          <div class="cr-divider"></div>
-          <p class="cr-under">تحت إشراف</p>
-          ${block(credits.supervisor.name, 'supervisor', 'cr-block--sup')}
+          ${credits.students.map((s, i) => block(s.name, s.slug, '', `${ar(i + 1)} / ${ar(credits.students.length)}`)).join('')}
+          ${block(credits.supervisor.name, 'supervisor', 'cr-block--sup', 'تحت إشراف')}
           <div class="cr-small">
             ${affiliation() ? `<p>${affiliation()}</p>` : ''}
             <p>صُنع بـ ElevenLabs · Dreamina · Three.js · GSAP · Lenis</p>
@@ -115,6 +118,8 @@ export function endCredits(): Scene {
       letterbox.close(1);
       grain.set(0.05);
       if (!music) music = play(ASSETS.audio.music.credits, 'pad', { channel: 'music', loop: true, volume: 0.5 });
+      // a small hall: the team presents in a room, not in a void
+      if (!room) room = play(ASSETS.audio.scene.auditorium, null, { channel: 'ambience', loop: true, volume: 0.35 });
       // visitor name inserted with textContent only
       thanks.textContent = state.visitorName
         ? `وشكر خاص لـ ${state.visitorName}، لأنه شاف الحكاية للآخر.`
@@ -125,14 +130,31 @@ export function endCredits(): Scene {
         music?.stop(800);
         music = null;
       }
+      room?.stop(800);
+      room = null;
+      shown = -2;
       stopNarration();
       narrated = false;
       grain.set(0.09);
     },
     update(p) {
-      // credits roll upward like a real film
-      const h = roll.scrollHeight;
-      gsap.set(roll, { y: innerHeight * 0.85 - p * (h - innerHeight * 0.15) });
+      // The team is presented one at a time, like a documentary's closing introductions:
+      // the opening line, then each student in the spotlight, then the supervisor, then the end.
+      const n = blocks.length;
+      const idx = p < 0.07 ? -1 : p < 0.86 ? Math.min(n - 1, Math.floor(range(p, 0.07, 0.86) * n)) : n;
+      if (idx !== shown) {
+        const prev = shown;
+        shown = idx;
+        roll.dataset.step = idx < 0 ? 'open' : idx >= n ? 'end' : 'person';
+        blocks.forEach((b, i) => b.classList.toggle('is-on', i === idx));
+        if (idx >= 0 && idx < n) {
+          reveal(blocks[idx]);
+          const sup = blocks[idx].classList.contains('cr-block--sup');
+          // each presenter steps in with a soft page-turn of light; the supervisor gets a deeper, warmer cue
+          if (prev !== -2) play(sup ? ASSETS.audio.scene.reveal : ASSETS.audio.scene.presentNext, 'chime', { volume: sup ? 0.55 : 0.4 });
+        }
+      }
+      void roll;
       if (p > 0.02 && !narrated) {
         narrated = true;
         void narrate(ASSETS.audio.narration.n09, ASSETS.subtitles.n09, paced(['والحكاية دي… ليها أبطال.'], 0.2));
@@ -145,6 +167,12 @@ export function endCredits(): Scene {
         if (r.top < mid + 80 && r.bottom > mid - 80) reveal(b);
       });
       gsap.set(theEnd, { opacity: range(p, 0.9, 0.95) });
+      // the hall answers the end with warm applause, once
+      if (p >= 0.92 && !endCued) {
+        endCued = true;
+        play(ASSETS.audio.scene.applause, null, { volume: 0.5 });
+      }
+      if (p < 0.9) endCued = false;
       clearTimeout(idle);
       idleHint.style.opacity = '0';
       if (p > 0.95) idle = window.setTimeout(() => (idleHint.style.opacity = '0.7'), 3000);

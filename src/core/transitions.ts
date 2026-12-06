@@ -73,7 +73,7 @@ function apply() {
     const mid = t > 0.45 && t < 0.55;
     if (mid && performance.now() - lastSound > 1400) {
       lastSound = performance.now();
-      play('audio/scenes/transition.mp3', null, { volume: 0.32 });
+      play('audio/scenes/transition.mp3', null, { volume: 0.4 });
     }
   }
   light.style.opacity = String(flash * 0.55);

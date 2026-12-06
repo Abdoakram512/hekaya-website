@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { onTier, pixelRatio, tier } from './quality';
 
 /**
  * One WebGL renderer shared by scenes 04 and 05 (never two contexts).
@@ -24,8 +25,9 @@ export function getRenderer(): THREE.WebGLRenderer {
   canvas.className = 'three-canvas';
   canvas.setAttribute('aria-hidden', 'true');
   document.body.appendChild(canvas);
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: tier === 0, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(pixelRatio());
+  onTier(() => renderer!.setPixelRatio(pixelRatio()));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
