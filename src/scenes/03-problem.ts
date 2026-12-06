@@ -9,9 +9,9 @@ import { signNarrator } from '../core/sign-narrator';
 import { bellScene, doorScene, nurseScene } from './art';
 
 const SHOTS = [
-  { key: 'nurse', art: nurseScene, video: ASSETS.problem.nurse, from: 0.14, to: 0.36, gray: 0.25, text: 'الممرضة بتنادي على مريم…' },
-  { key: 'bell', art: bellScene, video: ASSETS.problem.bell, from: 0.36, to: 0.58, gray: 0.55, text: 'الجرس بيرن…' },
-  { key: 'door', art: doorScene, video: ASSETS.problem.door, from: 0.58, to: 0.8, gray: 0.85, text: 'ماما بتنادي عليها…' },
+  { key: 'nurse', art: nurseScene, video: ASSETS.problem.nurse, from: 0.08, to: 0.32, gray: 0.25, text: 'الممرضة بتنادي على مريم…' },
+  { key: 'bell', art: bellScene, video: ASSETS.problem.bell, from: 0.32, to: 0.56, gray: 0.55, text: 'الجرس بيرن…' },
+  { key: 'door', art: doorScene, video: ASSETS.problem.door, from: 0.56, to: 0.78, gray: 0.85, text: 'ماما بتنادي عليها…' },
 ] as const;
 
 const N03 = ['كل يوم… في أماكن كتير… العالم بيتكلم.', 'وفيه أطفال مش بيوصلهم الكلام.'];
@@ -53,7 +53,7 @@ export function problem(): Scene {
 
   return {
     id: '03',
-    snap: { points: [0.075], window: 0.05 },
+    snap: { points: [0.045], window: 0.04 },
     title: 'المشكلة',
     vh: 5.5,
     chapter: true,
@@ -87,9 +87,9 @@ export function problem(): Scene {
     },
     update(p) {
       // Flashback chapter card with an old-film burn.
-      const c = range(p, 0.01, 0.05) * (1 - range(p, 0.11, 0.14));
+      const c = range(p, 0.005, 0.03) * (1 - range(p, 0.065, 0.085));
       gsap.set(card, { opacity: c });
-      film.scratches(p < 0.14);
+      film.scratches(p < 0.085);
 
       // Montage
       const idx = SHOTS.findIndex((s) => p >= s.from && p < s.to);
@@ -101,24 +101,29 @@ export function problem(): Scene {
         if (v?.duration && i === idx) v.currentTime = k * v.duration;
         shotSounds[i].update(k, i === idx);
       });
-      if (lastP < 0.14 && p >= 0.14 && !drone) drone = play(ASSETS.audio.ambience.lowDrone, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.25 });
-      if (lastP >= 0.14 && p < 0.14) {
+      if (lastP < 0.08 && p >= 0.08 && !drone) drone = play(ASSETS.audio.ambience.lowDrone, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.25 });
+      if (lastP >= 0.08 && p < 0.08) {
         drone?.stop(400);
         drone = null;
       }
 
-      // Narration over black
-      if (p >= 0.8 && !narrated) {
+      // Narration over the fading memory of the last shot (never an empty black screen)
+      if (p >= 0.78) {
+        const mem = shots[2];
+        mem.style.visibility = 'visible';
+        gsap.set(mem, { opacity: 0.32 - range(p, 0.78, 0.97) * 0.14, filter: 'grayscale(1) blur(5px) brightness(0.7)', scale: 1.07 + range(p, 0.78, 1) * 0.04 });
+      } else gsap.set(shots[2], { opacity: 1 });
+      if (p >= 0.78 && !narrated) {
         narrated = true;
         void narrate(ASSETS.audio.narration.n03, ASSETS.subtitles.n03, paced(N03, 0.3));
         signNarrator.play(ASSETS.signs.n03, { scrub: true });
       }
-      if (p < 0.8 && narrated) {
+      if (p < 0.78 && narrated) {
         narrated = false;
         stopNarration();
         signNarrator.hide();
       }
-      signNarrator.progress(range(p, 0.8, 0.97));
+      signNarrator.progress(range(p, 0.78, 0.97));
 
       // Final question
       gsap.set(finalLine, { opacity: range(p, 0.9, 0.94) });

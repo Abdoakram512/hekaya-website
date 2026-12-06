@@ -64,6 +64,11 @@ export const ASSETS = {
   },
   audio: {
     narration: {
+      n01: 'audio/narration/n01.mp3',
+      n01b: 'audio/narration/n01b.mp3',
+      n05: 'audio/narration/n05.mp3',
+      n07: 'audio/narration/n07.mp3',
+      n08: 'audio/narration/n08.mp3',
       n03: 'audio/narration/n03.mp3',
       n04: 'audio/narration/n04.mp3',
       n06: 'audio/narration/n06.mp3',
@@ -101,6 +106,11 @@ export const ASSETS = {
     },
   },
   subtitles: {
+    n01: 'subtitles/n01.json',
+    n01b: 'subtitles/n01b.json',
+    n05: 'subtitles/n05.json',
+    n07: 'subtitles/n07.json',
+    n08: 'subtitles/n08.json',
     n03: 'subtitles/n03.json',
     n04: 'subtitles/n04.json',
     n06: 'subtitles/n06.json',

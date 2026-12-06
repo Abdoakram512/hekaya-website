@@ -1,0 +1,36 @@
+{
+ "audio": "audio/narration/n05.mp3",
+ "voice": "ElevenLabs · Walaa Sarhan (Egyptian Arabic, female) · eleven_v4, expressive",
+ "cues": [
+  {
+   "start": 0,
+   "end": 2.56,
+   "text": "دلوقتي… إنت جوّه الحكاية."
+  },
+  {
+   "start": 2.18,
+   "end": 3.88,
+   "text": "بص حواليك."
+  },
+  {
+   "start": 3.5,
+   "end": 6.24,
+   "text": "آدم… مركّز في التلوين."
+  },
+  {
+   "start": 5.86,
+   "end": 9.0,
+   "text": "الجدول على الحيطة… بيقولك إيه اللي جاي."
+  },
+  {
+   "start": 8.62,
+   "end": 11.42,
+   "text": "والمعلمة… بتشاور على الباب!"
+  },
+  {
+   "start": 11.04,
+   "end": 14.04,
+   "text": "هنا، كل حاجة… بتتشاف."
+  }
+ ]
+}

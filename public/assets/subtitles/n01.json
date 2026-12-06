@@ -1,0 +1,31 @@
+{
+ "audio": "audio/narration/n01.mp3",
+ "voice": "ElevenLabs · Walaa Sarhan (Egyptian Arabic, female) · eleven_v4, expressive",
+ "cues": [
+  {
+   "start": 0,
+   "end": 2.36,
+   "text": "استنى… بص على الساعة."
+  },
+  {
+   "start": 1.98,
+   "end": 5.74,
+   "text": "عشرة… واتنين وأربعين دقيقة."
+  },
+  {
+   "start": 5.36,
+   "end": 8.52,
+   "text": "يوم عادي… في فصل عادي."
+  },
+  {
+   "start": 8.14,
+   "end": 14.32,
+   "text": "مريم قاعدة في مكانها… بتبني قطة من المكعبات… حتة… حتة."
+  },
+  {
+   "start": 13.94,
+   "end": 17.64,
+   "text": "بس بعد ثواني… كل حاجة هتتغيّر."
+  }
+ ]
+}

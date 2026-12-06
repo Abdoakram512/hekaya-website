@@ -143,3 +143,30 @@ canvas {
   opacity: 0.7;
   margin-top: 4px;
 }
+
+/* ===== One transition for the whole film (src/core/transitions.ts) =====
+   Stages are pinned to the screen; between scenes the outgoing shot drifts back and softens
+   while the next settles in. --tx: -1 arriving → 0 on screen → 1 leaving. */
+.fx-dissolve .scene > .stage {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  --tx: 0;
+}
+.fx-dissolve .scene > .stage.is-shown {
+  visibility: visible;
+}
+.fx-dissolve:not(.fx-dissolve--flat) .scene > .stage.is-shown {
+  transform: scale(calc(1 - max(var(--tx), 0) * 0.04 + max(calc(var(--tx) * -1), 0) * 0.06));
+  filter: blur(calc(max(var(--tx), 0) * 6px + max(calc(var(--tx) * -1), 0) * 3px))
+    brightness(calc(1 - max(var(--tx), 0) * 0.35));
+}
+.xf-light {
+  position: fixed;
+  inset: -10%;
+  z-index: calc(var(--z-film) - 4);
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(60% 50% at 50% 55%, rgba(255, 214, 150, 0.55), rgba(255, 190, 120, 0.12) 55%, transparent 75%);
+  mix-blend-mode: screen;
+}

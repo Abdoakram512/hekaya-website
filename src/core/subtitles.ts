@@ -33,6 +33,9 @@ function show(text: string): void {
   line.classList.toggle('is-on', !!text);
 }
 
+/** true while a narration clip is speaking (not held, not finished) */
+export const isNarrating = (): boolean => !!currentHowl && currentHowl.playing();
+
 export function clearSubtitles(): void {
   cancelAnimationFrame(raf);
   if (manualTimer) clearTimeout(manualTimer);
@@ -42,6 +45,8 @@ export function clearSubtitles(): void {
 /** A subtitle without audio (silent moments, descriptions). */
 export function caption(text: string, ms = 3200): void {
   if (isPassing()) return;
+  // the narrator has the floor: on-screen captions never cut her subtitles
+  if (isNarrating()) return;
   cancelAnimationFrame(raf);
   if (manualTimer) clearTimeout(manualTimer);
   show(text);
@@ -147,4 +152,23 @@ export function paced(lines: string[], startAt = 0): Cue[] {
     t += d + 0.25;
     return cue;
   });
+}
+
+/**
+ * A narration beat tied to a scroll point: speaks once when the scene reaches `at`,
+ * and is withdrawn if the reader scrolls back above it. Call the returned function from update(p).
+ */
+export function narrationBeat(audio: string, subs: string, lines: string[], at: number): ((p: number) => void) & { reset(): void } {
+  let on = false;
+  const fn = ((p: number) => {
+    if (p >= at && !on && !isPassing()) {
+      on = true;
+      void narrate(audio, subs, paced(lines, 0.2));
+    } else if (p < at && on) {
+      on = false;
+      stopNarration();
+    }
+  }) as ((p: number) => void) & { reset(): void };
+  fn.reset = () => (on = false);
+  return fn;
 }

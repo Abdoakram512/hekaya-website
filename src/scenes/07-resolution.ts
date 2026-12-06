@@ -3,7 +3,7 @@ import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
 import { ASSETS, mediaImage, mediaVideo } from '../core/assets';
 import { play, restore, ScrubSound, type Handle } from '../core/audio';
-import { caption } from '../core/subtitles';
+import { caption, narrationBeat, stopNarration } from '../core/subtitles';
 import { clock, letterbox, ripple } from '../core/film-ui';
 import { signNarrator } from '../core/sign-narrator';
 import { addSticker } from '../core/state';
@@ -30,6 +30,7 @@ export function resolution(): Scene {
   let alarm: Handle | null = null;
   let room: Handle | null = null;
   let lastP = 0;
+  const seen = narrationBeat(ASSETS.audio.narration.n07, ASSETS.subtitles.n07, ["الإنذار… رجع تاني.", "المرة دي… مريم رفعت عينها.", "وشافت النور!", "شافت علامة الخروج… ومشيت مع زمايلها لحد نقطة التجمع.", "مريم ما سمعتش الإنذار… بس شافته."], 0.12);
   const clipSound = new ScrubSound(ASSETS.audio.scene.resolution, { volume: 0.9 });
   // where the red light sits in the generated clip (fraction of the frame)
   const LIGHT = { x: 0.401, y: 0.108 };
@@ -109,8 +110,11 @@ export function resolution(): Scene {
       alarm = room = null;
       clipSound.stop();
       signNarrator.hide();
+      stopNarration();
+      seen.reset();
     },
     update(p) {
+      seen(p);
       const crossed = (at: number) => lastP < at && p >= at;
       const crossedBack = (at: number) => lastP >= at && p < at;
 

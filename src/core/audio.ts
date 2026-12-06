@@ -55,9 +55,37 @@ export async function unlock(): Promise<void> {
   Howler.autoUnlock = true;
 }
 
+let mutedNow = !state.soundOn;
+let duckLevel = 1;
+let howlerDuck: GainNode | null = null;
+
 export function setMuted(muted: boolean): void {
+  mutedNow = muted;
   Howler.mute(muted);
-  if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.05);
+  if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : duckLevel, ctx.currentTime, 0.05);
+}
+
+/**
+ * Ducking: while the narrator speaks, ambience, effects and music sit lower (about -7 dB)
+ * so nothing competes with the voice; they come back up in the pauses after she finishes.
+ * The narrator plays outside this bus (HTML5 audio), so she is never ducked herself.
+ */
+function duckBus(): GainNode | null {
+  if (howlerDuck) return howlerDuck;
+  const hc = Howler.ctx as AudioContext | undefined;
+  const mg = (Howler as unknown as { masterGain?: GainNode }).masterGain;
+  if (!hc || !mg) return null;
+  howlerDuck = hc.createGain();
+  mg.disconnect();
+  mg.connect(howlerDuck);
+  howlerDuck.connect(hc.destination);
+  return howlerDuck;
+}
+export function duck(on: boolean): void {
+  duckLevel = on ? 0.45 : 1;
+  const bus = duckBus();
+  if (bus) bus.gain.setTargetAtTime(duckLevel, bus.context.currentTime, on ? 0.12 : 0.45);
+  if (master && ctx && !mutedNow) master.gain.setTargetAtTime(duckLevel, ctx.currentTime, on ? 0.12 : 0.45);
 }
 
 export const isSilenced = (): boolean => silenced;
@@ -149,8 +177,12 @@ function playFile(path: string, vol: number, loop: boolean, onEnd: () => void): 
 export async function playNarration(path: string): Promise<Howl | null> {
   if (!(await exists(path))) return null;
   const vol = silenced ? 0 : channelVol.narration;
-  const howl = new Howl({ src: [url(path)], volume: vol });
+  // HTML5 audio: the narrator bypasses the duck bus that lowers everything else under her voice
+  const howl = new Howl({ src: [url(path)], volume: vol, html5: true });
   howl.play();
+  duck(true);
+  howl.on('pause', () => duck(false));
+  howl.on('play', () => duck(true));
   const h: Handle = {
     channel: 'narration',
     baseVolume: channelVol.narration,
@@ -158,11 +190,15 @@ export async function playNarration(path: string): Promise<Howl | null> {
       howl.fade(howl.volume() as number, 0, ms);
       setTimeout(() => howl.unload(), ms + 50);
       active.delete(h);
+      duck(false);
     },
     setVolume: (v, ms = 200) => howl.fade(howl.volume() as number, v, ms),
   };
   active.add(h);
-  howl.once('end', () => active.delete(h));
+  howl.once('end', () => {
+    active.delete(h);
+    duck(false);
+  });
   return howl;
 }
 

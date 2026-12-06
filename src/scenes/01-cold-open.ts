@@ -3,7 +3,7 @@ import type { Scene } from '../core/scroll';
 import { range, isPassing } from '../core/scroll';
 import { ASSETS, mediaImage, mediaVideo, exists, url } from '../core/assets';
 import { play, silence, restore, type Handle, ScrubSound } from '../core/audio';
-import { caption, clearSubtitles } from '../core/subtitles';
+import { caption, clearSubtitles, narrationBeat, stopNarration } from '../core/subtitles';
 import { clock, letterbox, grain, ripple, timeline } from '../core/film-ui';
 import { getLenis, pauseScroll, setLerp } from '../core/lenis';
 import { isAutoPlaying } from '../core/autoplay';
@@ -44,6 +44,9 @@ export function coldOpen(): Scene {
   let guideTimer: number | undefined;
 
   const crossed = (p: number, at: number) => lastP < at && p >= at;
+  // the narrator opens the film over the clock, and returns when Mariam is found alone
+  const intro = narrationBeat(ASSETS.audio.narration.n01, ASSETS.subtitles.n01, ["استنى… بص على الساعة.", "عشرة… واتنين وأربعين دقيقة.", "يوم عادي… في فصل عادي.", "مريم قاعدة في مكانها… بتبني قطة من المكعبات… حتة… حتة.", "بس بعد ثواني… كل حاجة هتتغيّر."], 0.015);
+  const alone = narrationBeat(ASSETS.audio.narration.n01b, ASSETS.subtitles.n01b, ["الإنذار بيرن… الكل قام… الكل خرج.", "ومريم؟", "لسه مكانها. مريم… ما سمعتش الإنذار."], 0.8);
   let emptyRoom: HTMLImageElement;
   let mariamAlone: HTMLImageElement;
   let hasEmpty = false;
@@ -205,16 +208,21 @@ export function coldOpen(): Scene {
       alarm?.stop(600);
       room = alarm = null;
       drillSound.stop();
+      stopNarration();
+      intro.reset();
+      alone.reset();
       if (silenceOn) {
         restore(200);
         silenceOn = false;
       }
     },
     update(p) {
+      intro(p);
+      alone(p);
       // ---- Beat 1: black + typewriter time + clock
       const typed = Math.round(range(p, 0.015, 0.08) * TIME_TEXT.length);
       timeText.textContent = TIME_TEXT.slice(0, typed);
-      gsap.set(black, { opacity: p < 0.1 ? 1 : p > 0.95 ? 1 : 1 - range(p, 0.1, 0.14) });
+      gsap.set(black, { opacity: p < 0.1 ? 1 : 1 - range(p, 0.1, 0.14) }); // no black tail: the film dissolves into the title
       gsap.set(timeText, { opacity: p < 0.1 ? 1 : 0 });
       clock.show(p > 0.06 && p < 0.96);
       const sec = 7 + range(p, 0.06, 0.95) * 24;
@@ -292,10 +300,10 @@ export function coldOpen(): Scene {
 
       // ---- Beat 6: freeze frame
       const fz = range(p, 0.8, 0.83);
-      gsap.set(freeze, { opacity: p >= 0.8 && p < 0.95 ? fz : 0 });
+      gsap.set(freeze, { opacity: p >= 0.8 ? fz : 0 });
       gsap.set(flash, { opacity: p >= 0.8 && p < 0.815 ? 1 - range(p, 0.8, 0.815) : 0 });
       const ft = Math.round(range(p, 0.82, 0.88) * FREEZE_TEXT.length);
-      freezeText.textContent = p >= 0.82 && p < 0.95 ? FREEZE_TEXT.slice(0, ft) : '';
+      freezeText.textContent = p >= 0.82 ? FREEZE_TEXT.slice(0, ft) : '';
       grain.set(p >= 0.8 ? 0.2 : 0.12);
       if (crossed(p, 0.8)) clearSubtitles();
       if (crossed(p, 0.88) && !froze && !isPassing()) {

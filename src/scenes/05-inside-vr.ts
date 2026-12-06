@@ -7,7 +7,7 @@ import { ASSETS, exists, url } from '../core/assets';
 import { play, type Handle } from '../core/audio';
 import { getRenderer, setView, type View } from '../core/three-stage';
 import { letterbox, ripple } from '../core/film-ui';
-import { caption } from '../core/subtitles';
+import { caption, narrationBeat, stopNarration } from '../core/subtitles';
 import { addSticker } from '../core/state';
 import { isReduced } from '../core/motion';
 import { buildClassroom, type Classroom } from './vr/classroom';
@@ -74,6 +74,7 @@ export function insideVr(): Scene {
   let progress = 0;
   let lastP = 0;
   let vrBed: Handle | null = null;
+  const inside = narrationBeat(ASSETS.audio.narration.n05, ASSETS.subtitles.n05, ["دلوقتي… إنت جوّه الحكاية.", "بص حواليك.", "آدم… مركّز في التلوين.", "الجدول على الحيطة… بيقولك إيه اللي جاي.", "والمعلمة… بتشاور على الباب!", "هنا، كل حاجة… بتتشاف."], 0.04);
 
   // look state
   let yaw = 0;
@@ -369,14 +370,17 @@ export function insideVr(): Scene {
       letterbox.close(0.6);
       stage.classList.add('is-live');
     },
-    leave(dir) {
+    leave() {
       stage.classList.remove('is-live');
       vrBed?.stop(400);
       vrBed = null;
+      stopNarration();
+      inside.reset();
       if (view?.render) toggleCardboard(stage.querySelector('.vr-cardboard')!);
-      if (dir > 0) setView(null);
+      // going on: the film's dissolve fades the 3D view out and stops it (core/transitions)
     },
     update(p) {
+      inside(p);
       const bedVol = range(p, 0.02, 0.12) * (1 - range(p, 0.86, 0.97));
       if (bedVol > 0 && !vrBed) vrBed = play(ASSETS.audio.scene.vrMuffled, 'roomTone', { channel: 'ambience', loop: true, volume: 0.01 });
       if (bedVol <= 0 && vrBed) {
@@ -390,7 +394,8 @@ export function insideVr(): Scene {
       const open = range(p, 0.0, 0.08) * (1 - range(p, 0.9, 0.97));
       lens.forEach((e, i) => e.setAttribute('transform', `translate(${i ? 1025 : 575} 450) scale(${Math.max(0.0001, open)})`));
       gsap.set(hud, { opacity: range(p, 0.06, 0.1) * (1 - range(p, 0.88, 0.9)) });
-      gsap.set(blackout, { opacity: range(p, 0.96, 0.99) });
+      // no blackout at the end: the film's dissolve carries us into the next scene
+      gsap.set(blackout, { opacity: 0 });
       if (lastP < 0.04 && p >= 0.04) caption('دلوقتي إنت جوه الحكاية.', 2600);
       lastP = p;
     },

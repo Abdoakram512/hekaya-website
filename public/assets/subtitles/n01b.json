@@ -1,0 +1,26 @@
+{
+ "audio": "audio/narration/n01b.mp3",
+ "voice": "ElevenLabs · Walaa Sarhan (Egyptian Arabic, female) · eleven_v4, expressive",
+ "cues": [
+  {
+   "start": 0,
+   "end": 4.82,
+   "text": "الإنذار بيرن… الكل قام… الكل خرج."
+  },
+  {
+   "start": 4.44,
+   "end": 6.28,
+   "text": "ومريم؟"
+  },
+  {
+   "start": 5.9,
+   "end": 9.26,
+   "text": "لسه… قاعدة في مكانها."
+  },
+  {
+   "start": 8.88,
+   "end": 12.38,
+   "text": "مريم… ما سمعتش الإنذار."
+  }
+ ]
+}

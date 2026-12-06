@@ -1,16 +1,36 @@
 {
  "audio": "audio/narration/n03.mp3",
- "voice": "ElevenLabs · Hazem (Egyptian Arabic) · eleven_v4",
+ "voice": "ElevenLabs · Walaa Sarhan (Egyptian Arabic, female) · eleven_v4, expressive",
  "cues": [
   {
    "start": 0,
-   "end": 3.81,
-   "text": "كل يوم… في أماكن كتير… العالم بيتكلم."
+   "end": 2.46,
+   "text": "كل يوم… العالم بيتكلم."
   },
   {
-   "start": 4.14,
-   "end": 6.64,
-   "text": "وفيه أطفال مش بيوصلهم الكلام."
+   "start": 2.08,
+   "end": 4.54,
+   "text": "الممرضة بتنادي…"
+  },
+  {
+   "start": 4.16,
+   "end": 6.42,
+   "text": "الجرس بيرن…"
+  },
+  {
+   "start": 6.04,
+   "end": 9.62,
+   "text": "ماما بتنادي…"
+  },
+  {
+   "start": 9.24,
+   "end": 10.98,
+   "text": "ولا رد."
+  },
+  {
+   "start": 10.6,
+   "end": 13.36,
+   "text": "فيه أطفال… مش بيوصلّهم الكلام."
   }
  ]
 }

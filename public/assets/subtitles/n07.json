@@ -1,0 +1,36 @@
+{
+ "audio": "audio/narration/n07.mp3",
+ "voice": "ElevenLabs · Walaa Sarhan (Egyptian Arabic, female) · eleven_v4, expressive",
+ "cues": [
+  {
+   "start": 0,
+   "end": 4.34,
+   "text": "الإنذار… رجع تاني."
+  },
+  {
+   "start": 3.96,
+   "end": 7.46,
+   "text": "المرة دي… مريم رفعت عينها."
+  },
+  {
+   "start": 7.08,
+   "end": 8.8,
+   "text": "وشافت النور!"
+  },
+  {
+   "start": 8.42,
+   "end": 12.46,
+   "text": "شافت علامة الخروج… ومشيت مع زمايلها لحد نقطة التجمع."
+  },
+  {
+   "start": 12.08,
+   "end": 15.26,
+   "text": "مريم ما سمعتش الإنذار…"
+  },
+  {
+   "start": 14.88,
+   "end": 16.8,
+   "text": "بس شافته."
+  }
+ ]
+}

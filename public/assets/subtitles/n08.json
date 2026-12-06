@@ -1,0 +1,26 @@
+{
+ "audio": "audio/narration/n08.mp3",
+ "voice": "ElevenLabs · Walaa Sarhan (Egyptian Arabic, female) · eleven_v4, expressive",
+ "cues": [
+  {
+   "start": 0,
+   "end": 3.02,
+   "text": "خمستاشر موقف… من الحياة اليومية."
+  },
+  {
+   "start": 2.64,
+   "end": 4.64,
+   "text": "تلات مستويات."
+  },
+  {
+   "start": 4.26,
+   "end": 7.8,
+   "text": "من البيت… للمدرسة… للمستشفى."
+  },
+  {
+   "start": 7.42,
+   "end": 13.36,
+   "text": "كل موقف بيعلّم الطفل… يلاحظ… يفهم… ويتصرّف."
+  }
+ ]
+}

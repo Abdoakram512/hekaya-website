@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import { getLenis } from './lenis';
-import { caption } from './subtitles';
+import { caption, isNarrating } from './subtitles';
 
 /**
  * The film plays itself: the page scrolls at each scene's story pace, so the narration,
@@ -106,7 +106,8 @@ export function initAutoPlay(start = false): void {
     const y = pos < 0 || Math.abs(lenis.scroll - pos) > 4 ? lenis.scroll : pos;
     const s = sceneAt(y);
     const room = s ? Math.max(1, s.height - innerHeight) : innerHeight;
-    const speed = room / (s ? PACE[s.id] ?? DEFAULT_PACE : DEFAULT_PACE);
+    // while the narrator speaks the film slows right down, so no beat runs ahead of her words
+    const speed = (room / (s ? PACE[s.id] ?? DEFAULT_PACE : DEFAULT_PACE)) * (isNarrating() ? 0.3 : 1);
     const max = document.documentElement.scrollHeight - innerHeight;
     pos = Math.min(max, y + (speed * Math.min(deltaMs, 100)) / 1000);
     lenis.scrollTo(pos, { immediate: true, force: true });

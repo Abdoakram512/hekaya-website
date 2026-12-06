@@ -1,16 +1,26 @@
 {
  "audio": "audio/narration/n04.mp3",
- "voice": "ElevenLabs · Hazem (Egyptian Arabic) · eleven_v4",
+ "voice": "ElevenLabs · Walaa Sarhan (Egyptian Arabic, female) · eleven_v4, expressive",
  "cues": [
   {
-   "start": 0.03,
-   "end": 1.94,
-   "text": "الإجابة كانت حكاية."
+   "start": 0,
+   "end": 1.42,
+   "text": "السؤال بقى…"
   },
   {
-   "start": 2.02,
-   "end": 4.47,
-   "text": "حكاية يدخلها الطفل… ويعيشها."
+   "start": 1.04,
+   "end": 7.24,
+   "text": "إزاي نعلّمهم يتصرّفوا في الخطر… من غير ما يتعرّضوا للخطر؟"
+  },
+  {
+   "start": 8.02,
+   "end": 10.24,
+   "text": "الإجابة… كانت حكاية."
+  },
+  {
+   "start": 9.86,
+   "end": 15.54,
+   "text": "حكاية يدخلها الطفل بنظارة الواقع الافتراضي… ويعيشها كأنها بجد!"
   }
  ]
 }

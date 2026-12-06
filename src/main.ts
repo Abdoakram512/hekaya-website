@@ -22,6 +22,7 @@ import { initDebug } from './core/debug';
 import { initFilmBench } from './core/test-film';
 import { SceneManager } from './core/scroll';
 import { initAutoPlay, setAutoPlay } from './core/autoplay';
+import { initTransitions } from './core/transitions';
 
 import { runLeader } from './scenes/00-leader';
 import { coldOpen } from './scenes/01-cold-open';
@@ -65,6 +66,7 @@ new SceneManager(app).add(
   endCredits(),
   postCredits(),
 ).mount();
+initTransitions();
 
 const params = new URLSearchParams(location.search);
 if (params.get('test') === 'film') initFilmBench();

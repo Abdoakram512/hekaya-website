@@ -1,6 +1,7 @@
 import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
+import { narrationBeat, stopNarration } from '../core/subtitles';
 import { ASSETS, exists, url } from '../core/assets';
 import { getLenis, onVelocity } from '../core/lenis';
 import { letterbox } from '../core/film-ui';
@@ -69,6 +70,7 @@ export function library(): Scene {
   }
 
   let bed: Handle | null = null;
+  const shelf = narrationBeat(ASSETS.audio.narration.n08, ASSETS.subtitles.n08, ["خمستاشر موقف… من الحياة اليومية.", "تلات مستويات.", "من البيت… للمدرسة… للمستشفى.", "كل موقف بيعلّم الطفل… يلاحظ… يفهم… ويتصرّف."], 0.03);
   let lastPage = -1;
   let lastFlip = 0;
   return {
@@ -126,8 +128,11 @@ export function library(): Scene {
     leave() {
       bed?.stop(500);
       bed = null;
+      stopNarration();
+      shelf.reset();
     },
     update(p) {
+      shelf(p);
       // a page turns each time a new situation slides in
       const page = Math.floor(range(p, 0.08, 0.95) * situations.length);
       if (page !== lastPage && performance.now() - lastFlip > 380) {
