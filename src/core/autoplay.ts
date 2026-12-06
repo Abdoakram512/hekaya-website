@@ -120,7 +120,10 @@ export function initAutoPlay(start = false): void {
     ease += (target - ease) * Math.min(1, deltaMs / 600);
     const speed = (room / (s ? PACE[s.id] ?? DEFAULT_PACE : DEFAULT_PACE)) * ease;
     const max = document.documentElement.scrollHeight - innerHeight;
-    pos = Math.min(max, y + (speed * Math.min(deltaMs, 100)) / 1000);
+    // never leave a scene in the middle of the narrator's sentence: wait for her at its last frame
+    const atEnd = s ? (y - s.top) / room >= 0.985 : false;
+    const step = atEnd && isNarrating() ? 0 : (speed * Math.min(deltaMs, 100)) / 1000;
+    pos = Math.min(max, y + step);
     lenis.scrollTo(pos, { immediate: true, force: true });
     void y;
     if (pos >= max - 1) setAutoPlay(false);

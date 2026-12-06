@@ -96,7 +96,6 @@ export function coldOpen(): Scene {
   let emptyRoom: HTMLImageElement;
   let mariamAlone: HTMLImageElement;
   let hasEmpty = false;
-  const drillClip = new Clip(() => drill);
   // the drill clip's own camera move (tracked offline: scale, x, y per frame, relative to frame 0)
   let track: { fps: number; t: number[][] } | null = null;
   void fetch(url(ASSETS.coldOpen.drillTrack))
@@ -144,6 +143,7 @@ export function coldOpen(): Scene {
     placeMariam();
   };
   const drillSound = new ScrubSound(ASSETS.audio.scene.drill, { volume: 0.85 });
+  const drillClip = new Clip(() => drill, drillSound);
   const crossedBack = (p: number, at: number) => lastP >= at && p < at;
 
   function mariamCenter() {
@@ -415,7 +415,6 @@ export function coldOpen(): Scene {
         drillClip.update(range(p, 0.3, 0.45), p >= 0.3 && p < 0.45);
         followDrill(p >= 0.3 && p < 0.45);
       }
-      drillSound.update(range(p, 0.3, 0.45), p >= 0.3 && p < 0.45);
       if (crossed(p, 0.3)) {
         // the drill hits at once: a real school fire bell, full level, and a low impact under the cut
         alarm = play(ASSETS.audio.scene.alarmReal, 'alarm', {

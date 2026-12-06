@@ -136,7 +136,7 @@ export function play(path: string | null, synth: SynthId | null, opts: PlayOpts 
     stop(fadeMs = 200) {
       stopped = true;
       active.delete(proxy);
-      inner?.stop(fadeMs);
+      inner?.stop(softFade(fadeMs));
     },
     setVolume(v, fadeMs = 200) {
       inner?.setVolume(v, fadeMs);
@@ -155,21 +155,66 @@ export function play(path: string | null, synth: SynthId | null, opts: PlayOpts 
   return proxy;
 }
 
+// Every effect is decoded once and kept, so it fires on the exact frame it belongs to
+// (a fresh download at the moment of the cut made sounds arrive late).
+const howls = new Map<string, Howl>();
+function getHowl(path: string): Howl {
+  let h = howls.get(path);
+  if (!h) {
+    h = new Howl({ src: [url(path)], html5: false, preload: true });
+    howls.set(path, h);
+  }
+  return h;
+}
+/** Download and decode effects ahead of time, a few at a time, without competing with the page. */
+export function warmSounds(paths: string[]): void {
+  const queue = [...new Set(paths)];
+  const next = () => {
+    const p = queue.shift();
+    if (!p) return;
+    void exists(p).then((ok) => {
+      if (ok) {
+        const h = getHowl(p);
+        if (h.state() === 'loaded') next();
+        else {
+          h.once('load', next);
+          h.once('loaderror', next);
+        }
+      } else next();
+    });
+  };
+  for (let i = 0; i < 3; i++) next();
+}
+
+let leavingDir = 0;
+/** set by the scene manager while a scene is leaving: its sounds fade out gently instead of cutting */
+export const setLeaving = (dir: number): void => {
+  leavingDir = dir;
+};
+export const isLeavingForward = (): boolean => leavingDir > 0;
+const softFade = (ms: number) => (leavingDir ? Math.max(ms, 1400) : ms);
+
 function playFile(path: string, vol: number, loop: boolean, onEnd: () => void): Handle {
-  const howl = new Howl({ src: [url(path)], volume: vol, loop, html5: false });
+  const howl = getHowl(path);
   const id = howl.play();
-  howl.once('end', () => {
-    if (!loop) onEnd();
-  });
+  howl.volume(vol, id);
+  howl.loop(loop, id);
+  howl.once(
+    'end',
+    () => {
+      if (!loop) onEnd();
+    },
+    id,
+  );
   return {
     channel: 'sfx',
     baseVolume: vol,
     stop(fadeMs = 200) {
-      howl.fade(howl.volume() as number, 0, fadeMs, id);
-      setTimeout(() => howl.unload(), fadeMs + 50);
+      howl.fade(howl.volume(id) as number, 0, fadeMs, id);
+      setTimeout(() => howl.stop(id), fadeMs + 50);
     },
     setVolume(v, fadeMs = 200) {
-      howl.fade(howl.volume() as number, v, fadeMs, id);
+      howl.fade(howl.volume(id) as number, v, fadeMs, id);
     },
   };
 }
@@ -512,6 +557,7 @@ export class ScrubSound {
   private offset = 0;
   private on = false;
   private played = false;
+  private rate = 1;
   private watch = 0;
   private readonly base: number;
   private readonly slack: number;
@@ -539,7 +585,7 @@ export class ScrubSound {
   }
 
   private head(): number {
-    return this.src && ctx ? this.offset + (ctx.currentTime - this.startedAt) : this.offset;
+    return this.src && ctx ? this.offset + (ctx.currentTime - this.startedAt) * this.rate : this.offset;
   }
 
   private start(at: number): void {
@@ -553,6 +599,7 @@ export class ScrubSound {
     s.buffer = this.buf;
     s.connect(g);
     const t = Math.min(Math.max(0, at), this.buf.duration - 0.05);
+    s.playbackRate.value = this.rate;
     s.start(0, t);
     s.onended = () => {
       if (this.src === s) this.src = null;
@@ -622,7 +669,25 @@ export class ScrubSound {
 
   stop(ms = 250): void {
     this.on = false;
-    this.halt(ms);
+    this.played = false;
+    this.halt(softFade(ms));
     active.delete(this.handle);
+  }
+
+  /** start (or re-sync) the sound at a time in seconds — used to lock it to its clip's picture */
+  /** follow the picture's playback speed */
+  setRate(r: number): void {
+    this.rate = r;
+    if (this.src) this.src.playbackRate.value = r;
+  }
+  startAt(sec: number): void {
+    if (!this.buf || sec >= this.buf.duration - 0.05) return;
+    this.on = true;
+    this.played = true;
+    this.start(sec);
+  }
+  /** seconds into the sound right now, or -1 when silent */
+  position(): number {
+    return this.src ? this.head() : -1;
   }
 }

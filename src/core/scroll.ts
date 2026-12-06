@@ -1,3 +1,4 @@
+import { setLeaving } from './audio';
 import { getLenis } from './lenis';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { setState } from './state';
@@ -71,7 +72,14 @@ export class SceneManager {
           if (self.isActive) {
             setState({ currentScene: scene.id });
             scene.enter?.(self.direction);
-          } else scene.leave?.(self.direction);
+          } else {
+            setLeaving(self.direction);
+            try {
+              scene.leave?.(self.direction);
+            } finally {
+              setLeaving(0);
+            }
+          }
         },
       });
       // Lazy-load the next scene's heavy assets halfway through this one.

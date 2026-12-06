@@ -32,8 +32,8 @@ export function resolution(): Scene {
   let room: Handle | null = null;
   let lastP = 0;
   const seen = narrationBeat(ASSETS.audio.narration.n07, ASSETS.subtitles.n07, ["الإنذار… رجع تاني.", "المرة دي… مريم رفعت عينها.", "وشافت النور!", "شافت علامة الخروج… ومشيت مع زمايلها لحد نقطة التجمع.", "مريم ما سمعتش الإنذار… بس شافته."], 0.12);
-  const clip = new Clip(() => video);
   const clipSound = new ScrubSound(ASSETS.audio.scene.resolution, { volume: 0.9 });
+  const clip = new Clip(() => video, clipSound);
   // where the red light sits in the generated clip (fraction of the frame)
   const LIGHT = { x: 0.401, y: 0.108 };
 
@@ -162,7 +162,6 @@ export function resolution(): Scene {
       if (video) {
         gsap.set(video, { opacity: p < 0.46 ? 1 : 0 });
         clip.update(range(p, 0.14, 0.45), p >= 0.14 && p < 0.45);
-        clipSound.update(range(p, 0.14, 0.45), p >= 0.14 && p < 0.45);
       }
 
       // assembly point

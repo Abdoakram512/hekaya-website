@@ -31,10 +31,10 @@ export function insideOutside(): Scene {
   let still: HTMLImageElement | null = null;
   let stillSolution: HTMLImageElement | null = null;
   let video: HTMLVideoElement | null = null;
-  const problemClip = new Clip(() => video);
-  const solutionClip = new Clip(() => solutionVideo);
   const nourSound = new ScrubSound(ASSETS.audio.scene.nour, { volume: 0.9 });
   const solutionSound = new ScrubSound(ASSETS.audio.scene.nourSolution, { volume: 0.9 });
+  const problemClip = new Clip(() => video, nourSound);
+  const solutionClip = new Clip(() => solutionVideo, solutionSound);
   let solutionVideo: HTMLVideoElement | null = null;
   let status: HTMLElement;
   let btnPlay: HTMLButtonElement;
@@ -260,8 +260,6 @@ export function insideOutside(): Scene {
       solutionClip.update(range(p, B.solution, B.done), solution && p < B.done);
       if (video) video.style.opacity = solution ? '0' : '1';
       // inside the headset you hear the scene; outside (headset off) it falls away
-      nourSound.update(problemK, p >= B.play && p < B.pause);
-      solutionSound.update(range(p, B.solution, B.done), solution && p < B.done);
       if (solutionVideo) solutionVideo.style.opacity = solution ? '1' : '0';
       if (still) still.style.opacity = solution && stillSolution ? '0' : '1';
       if (stillSolution) stillSolution.style.opacity = solution ? '1' : '0';

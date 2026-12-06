@@ -10,9 +10,9 @@ import { signNarrator } from '../core/sign-narrator';
 import { bellScene, doorScene, nurseScene } from './art';
 
 const SHOTS = [
-  { key: 'nurse', art: nurseScene, video: ASSETS.problem.nurse, from: 0.08, to: 0.32, gray: 0.25, text: 'الممرضة بتنادي على مريم…' },
-  { key: 'bell', art: bellScene, video: ASSETS.problem.bell, from: 0.32, to: 0.56, gray: 0.55, text: 'الجرس بيرن…' },
-  { key: 'door', art: doorScene, video: ASSETS.problem.door, from: 0.56, to: 0.78, gray: 0.85, text: 'ماما بتنادي عليها…' },
+  { key: 'nurse', art: nurseScene, video: ASSETS.problem.nurse, from: 0.08, to: 0.26, gray: 0.25, text: 'الممرضة بتنادي على مريم…' },
+  { key: 'bell', art: bellScene, video: ASSETS.problem.bell, from: 0.26, to: 0.44, gray: 0.55, text: 'الجرس بيرن…' },
+  { key: 'door', art: doorScene, video: ASSETS.problem.door, from: 0.44, to: 0.62, gray: 0.85, text: 'ماما بتنادي عليها…' },
 ] as const;
 
 const N03 = ['كل يوم… في أماكن كتير… العالم بيتكلم.', 'وفيه أطفال مش بيوصلهم الكلام.'];
@@ -29,8 +29,8 @@ export function problem(): Scene {
   let knock: number | undefined;
   let narrated = false;
   // each shot's own sound (the nurse calling, the bell, the knock) moves with the scroll, like its clip
-  const clips = [0, 1, 2].map((i) => new Clip(() => videos[i]));
   const shotSounds = [ASSETS.audio.scene.nurse, ASSETS.audio.scene.bell, ASSETS.audio.scene.door].map((a) => new ScrubSound(a, { volume: 0.95 }));
+  const clips = [0, 1, 2].map((i) => new Clip(() => videos[i], shotSounds[i]));
 
   const setShot = (i: number) => {
     if (i === activeShot) return;
@@ -105,7 +105,6 @@ export function problem(): Scene {
         const v = videos[i];
         clips[i].update(k, i === idx);
         void v;
-        shotSounds[i].update(k, i === idx);
       });
       // the nurse's shot lives in a hospital: a heart monitor keeps time under her call
       const inWard = idx === 0;
@@ -121,27 +120,27 @@ export function problem(): Scene {
       }
 
       // Narration over the fading memory of the last shot (never an empty black screen)
-      if (p >= 0.78) {
+      if (p >= 0.62) {
         const mem = shots[2];
         mem.style.visibility = 'visible';
-        gsap.set(mem, { opacity: 0.32 - range(p, 0.78, 0.97) * 0.14, filter: 'grayscale(1) blur(5px) brightness(0.7)', scale: 1.07 + range(p, 0.78, 1) * 0.04 });
+        gsap.set(mem, { opacity: 0.32 - range(p, 0.62, 0.97) * 0.14, filter: 'grayscale(1) blur(5px) brightness(0.7)', scale: 1.07 + range(p, 0.62, 1) * 0.04 });
       } else gsap.set(shots[2], { opacity: 1 });
-      if (p >= 0.78 && !narrated) {
+      if (p >= 0.62 && !narrated) {
         narrated = true;
         void narrate(ASSETS.audio.narration.n03, ASSETS.subtitles.n03, paced(N03, 0.3));
         signNarrator.play(ASSETS.signs.n03, { scrub: true });
       }
-      if (p < 0.78 && narrated) {
+      if (p < 0.62 && narrated) {
         narrated = false;
         stopNarration();
         signNarrator.hide();
       }
-      signNarrator.progress(range(p, 0.78, 0.97));
+      signNarrator.progress(range(p, 0.62, 0.97));
 
       // Final question
       gsap.set(finalLine, { opacity: range(p, 0.9, 0.94) });
       if (lastP < 0.97 && p >= 0.97) {
-        drone?.stop(250); // the drone cuts out
+        drone?.stop(1100); // the drone falls away
         drone = null;
       }
       lastP = p;

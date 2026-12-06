@@ -1,6 +1,6 @@
 import type { Howl } from 'howler';
 import { exists, url } from './assets';
-import { narrationVolume, playNarration, scrollIdleMs } from './audio';
+import { isLeavingForward, narrationVolume, playNarration, scrollIdleMs } from './audio';
 import { isPassing } from './scroll';
 
 export interface Cue {
@@ -132,12 +132,14 @@ export async function narrate(audioPath: string, subsPath: string, fallback: Cue
 }
 
 export function stopNarration(): void {
+  // a scene ending while she speaks lets her finish the sentence; the next voice line takes over softly
+  if (isLeavingForward()) return;
   token++;
   cancelAnimationFrame(raf);
   if (currentHowl) {
-    currentHowl.fade(currentHowl.volume() as number, 0, 250);
+    currentHowl.fade(currentHowl.volume() as number, 0, 700);
     const h = currentHowl;
-    setTimeout(() => h.unload(), 300);
+    setTimeout(() => h.unload(), 750);
     currentHowl = null;
   }
   show('');

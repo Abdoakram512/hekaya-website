@@ -1,4 +1,7 @@
 // Self-hosted Arabic fonts (no external requests, identical on every device)
+import { ASSETS } from './core/assets';
+import { warmClips } from './core/clip';
+import { warmSounds } from './core/audio';
 import { initNav } from './core/nav';
 import { initQuality } from './core/quality';
 import '@fontsource/reem-kufi/500.css';
@@ -77,6 +80,18 @@ if (params.get('test') === 'film') initFilmBench();
 // The film plays itself at story pace once the visitor presses start (?auto starts it straight away).
 initAutoPlay(params.has('auto'));
 initNav();
+// effects decoded and clips buffered in the background, so every sound lands on its frame
+setTimeout(() => {
+  const paths: string[] = [];
+  const walk = (o: unknown) => {
+    if (typeof o === 'string') {
+      if (o.endsWith('.mp3') && !o.includes('/narration/')) paths.push(o);
+    } else if (o && typeof o === 'object') Object.values(o).forEach(walk);
+  };
+  walk(ASSETS.audio);
+  warmSounds(paths);
+  warmClips();
+}, 2500);
 
 // ?skip jumps past the intro overlay (handy while developing).
 if (!params.has('skip') && params.get('test') !== 'film') void runLeader().then(() => setAutoPlay(true));
