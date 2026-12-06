@@ -1010,7 +1010,7 @@
   color: var(--gold);
 }
 .cr-roll .cr-name {
-  font: 700 clamp(40px, 5.8vw, 84px) / 1.15 var(--font-title);
+  font: 700 clamp(32px, 4.4vw, 64px) / 1.25 var(--font-title);
   color: var(--cream);
 }
 .cr-roll .cr-role {
@@ -1064,4 +1064,27 @@
   .cr-roll .cr-role {
     font-size: clamp(19px, 5vw, 24px);
   }
+}
+
+/* team tile: a real photo when the team sent one, otherwise a blank photo frame */
+.cr-blank {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(247, 227, 181, 0.14) 0 17%, transparent 17.5%),
+    radial-gradient(ellipse 34% 26% at 50% 88%, rgba(247, 227, 181, 0.14) 0 99%, transparent 100%),
+    linear-gradient(160deg, #1d1a24, #121019);
+}
+.cr-block.has-video .cr-blank,
+.cr-block.has-photo .cr-blank {
+  display: none;
+}
+.cr-block:not(.has-video) .cr-sign small {
+  display: none;
+}
+.cr-sign {
+  background-position: center 30%;
+}
+.cr-roll .cr-role:empty {
+  display: none;
 }

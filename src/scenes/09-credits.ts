@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { Clip } from '../core/clip';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
 import { ASSETS, exists, setVideoSrc, url } from '../core/assets';
@@ -11,14 +12,6 @@ import { setState, state } from '../core/state';
 import { affiliation, credits } from '../content/credits';
 
 const ar = (n: number) => String(n).padStart(2, '0').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
-const initials = (name: string) =>
-  name
-    .replace(/[\[\]]/g, '')
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0] ?? '')
-    .join(' ');
-
 /** Scene 09 — end credits. The sign comes first, then the written name. */
 export function endCredits(): Scene {
   let roll: HTMLElement;
@@ -64,7 +57,7 @@ export function endCredits(): Scene {
       <span class="cr-count">${n}</span>
       <div class="cr-sign">
         <video muted playsinline preload="none" aria-hidden="true"></video>
-        <span class="cr-initials">${initials(name)}</span>
+        <span class="cr-blank" aria-hidden="true"></span>
         <small>إشارة الاسم</small>
       </div>
       <div class="cr-text">
@@ -76,7 +69,7 @@ export function endCredits(): Scene {
   return {
     id: '09',
     title: 'التترات',
-    vh: 3 + credits.students.length * 1.2,
+    vh: 3 + credits.students.length * 0.75,
     chapter: true,
     build(stage) {
       stage.classList.add('cr');
@@ -102,7 +95,7 @@ export function endCredits(): Scene {
       // role text via textContent (never markup)
       const roles = [...credits.students.map((s) => s.role), credits.supervisor.title];
       blocks.forEach(async (b, i) => {
-        b.querySelector('.cr-role')!.textContent = roles[i];
+        b.querySelector('.cr-role')!.textContent = roles[i] ?? '';
         const slug = b.dataset.slug!;
         const v = b.querySelector('video')!;
         if (await exists(ASSETS.team.signName(slug))) {
@@ -186,6 +179,7 @@ export function postCredits(): Scene {
   let card: HTMLElement;
   let shot: HTMLElement;
   let video: HTMLVideoElement;
+  const againClip = new Clip(() => video);
   let lastP = 0;
   return {
     id: '10',
@@ -247,7 +241,7 @@ export function postCredits(): Scene {
       signNarrator.hide();
     },
     update(p) {
-      if (video.duration) video.currentTime = range(p, 0.1, 0.55) * video.duration;
+      againClip.update(range(p, 0.1, 0.55), p >= 0.1 && p < 0.55);
       if (lastP < 0.3 && p >= 0.3) signNarrator.play(ASSETS.signs.again);
       if (lastP < 0.62 && p >= 0.62) signNarrator.hide();
       lastP = p;

@@ -372,3 +372,51 @@ body.reduced .vhs {
   fill: none;
   stroke-width: 2.6;
 }
+
+/* ===== Scene navigation (beside the timeline) ===== */
+.scene-nav {
+  display: flex;
+  gap: 0.45rem;
+}
+.scene-nav__btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(247, 227, 181, 0.35);
+  background: rgba(11, 10, 18, 0.7);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    transform 0.15s;
+}
+.scene-nav__btn:hover {
+  border-color: var(--gold);
+  background: rgba(242, 181, 68, 0.18);
+}
+.scene-nav__btn:active {
+  transform: scale(0.92);
+}
+.scene-nav__btn svg {
+  width: 18px;
+  height: 18px;
+  fill: var(--cream);
+  stroke: var(--cream);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.scene-nav__btn.is-next {
+  border-color: rgba(242, 181, 68, 0.6);
+}
+@media (max-width: 720px) {
+  .scene-nav__btn {
+    width: 46px;
+    height: 46px;
+  }
+  .timeline {
+    gap: 0.6rem;
+  }
+}

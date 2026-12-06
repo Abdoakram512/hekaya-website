@@ -1,4 +1,5 @@
 // Self-hosted Arabic fonts (no external requests, identical on every device)
+import { initNav } from './core/nav';
 import { initQuality } from './core/quality';
 import '@fontsource/reem-kufi/500.css';
 import '@fontsource/reem-kufi/700.css';
@@ -75,6 +76,7 @@ if (params.get('test') === 'film') initFilmBench();
 
 // The film plays itself at story pace once the visitor presses start (?auto starts it straight away).
 initAutoPlay(params.has('auto'));
+initNav();
 
 // ?skip jumps past the intro overlay (handy while developing).
 if (!params.has('skip') && params.get('test') !== 'film') void runLeader().then(() => setAutoPlay(true));

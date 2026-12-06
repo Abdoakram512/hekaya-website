@@ -157,9 +157,9 @@ canvas {
   visibility: visible;
 }
 .fx-dissolve:not(.fx-dissolve--flat) .scene > .stage.is-shown {
-  transform: scale(calc(1 - max(var(--tx), 0) * 0.04 + max(calc(var(--tx) * -1), 0) * 0.06));
-  filter: blur(calc(max(var(--tx), 0) * 6px + max(calc(var(--tx) * -1), 0) * 3px))
-    brightness(calc(1 - max(var(--tx), 0) * 0.35));
+  /* transform + opacity only: both run on the GPU, so the cross-dissolve never stutters */
+  transform: scale(calc(1 - max(var(--tx), 0) * 0.03 + max(calc(var(--tx) * -1), 0) * 0.04));
+  will-change: transform, opacity;
 }
 .xf-light {
   position: fixed;

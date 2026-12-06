@@ -1,4 +1,4 @@
-// ⚠️ TEMPORARY student names — replace with the real team before presenting.
+// The project team, in the order the team gave. Roles are left empty until the team confirms them.
 // Names are read from here only; nothing is hard-coded in the scenes.
 export interface Student {
   name: string;
@@ -14,12 +14,16 @@ export const credits = {
   faculty: '',
   supervisor: { name: 'الدكتور عطية محمد', title: 'المشرف الأكاديمي على مشروع حكاية' },
   students: [
-    { name: 'سارة أحمد', role: 'المحتوى التأهيلي والسيناريوهات', slug: 'student-1' },
-    { name: 'يوسف محمود', role: 'تطوير تطبيق الواقع الافتراضي', slug: 'student-2' },
-    { name: 'مريم خالد', role: 'لغة الإشارة المصرية ومراجعة الإشارات', slug: 'student-3' },
-    { name: 'عمر حسن', role: 'تطبيق الأخصائي ولوحة المتابعة', slug: 'student-4' },
-    { name: 'نور الهدى سامي', role: 'تصميم الشخصيات والبيئات ثلاثية الأبعاد', slug: 'student-5' },
-    { name: 'آدم طارق', role: 'تجربة المستخدم والقصص المصوّرة', slug: 'student-6' },
+    { name: 'مريم جمال عبدالمجيد صادق', role: '', slug: 'mariam-gamal' },
+    { name: 'الشيماء السيد محمد كمال', role: '', slug: 'elshaimaa' },
+    { name: 'شروق أشرف محمد السيد', role: '', slug: 'shorouk' },
+    { name: 'شفاء يوسف عبدالسلام محمد', role: '', slug: 'shefaa' },
+    { name: 'تبارك يوسف عبدالسلام محمد', role: '', slug: 'tabarak' },
+    { name: 'نغم عبدالمنعم حسن محمد', role: '', slug: 'naghm' },
+    { name: 'هناء محمد محمد أحمد', role: '', slug: 'hanaa-mohamed' },
+    { name: 'هناء إبراهيم إسماعيل إبراهيم', role: '', slug: 'hanaa-ibrahim' },
+    { name: 'عبدالله محمد حسن محمد', role: '', slug: 'abdullah' },
+    { name: 'مازن محمد رمضان أحمد', role: '', slug: 'mazen' },
   ] as Student[],
 };
 

@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { Clip } from '../core/clip';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
 import { ASSETS, mediaImage, mediaVideo } from '../core/assets';
@@ -31,6 +32,7 @@ export function resolution(): Scene {
   let room: Handle | null = null;
   let lastP = 0;
   const seen = narrationBeat(ASSETS.audio.narration.n07, ASSETS.subtitles.n07, ["الإنذار… رجع تاني.", "المرة دي… مريم رفعت عينها.", "وشافت النور!", "شافت علامة الخروج… ومشيت مع زمايلها لحد نقطة التجمع.", "مريم ما سمعتش الإنذار… بس شافته."], 0.12);
+  const clip = new Clip(() => video);
   const clipSound = new ScrubSound(ASSETS.audio.scene.resolution, { volume: 0.9 });
   // where the red light sits in the generated clip (fraction of the frame)
   const LIGHT = { x: 0.401, y: 0.108 };
@@ -159,7 +161,7 @@ export function resolution(): Scene {
       // the generated clip (Mariam stands up and joins the line) takes over the walk
       if (video) {
         gsap.set(video, { opacity: p < 0.46 ? 1 : 0 });
-        if (video.duration) video.currentTime = range(p, 0.14, 0.45) * (video.duration - 0.05);
+        clip.update(range(p, 0.14, 0.45), p >= 0.14 && p < 0.45);
         clipSound.update(range(p, 0.14, 0.45), p >= 0.14 && p < 0.45);
       }
 

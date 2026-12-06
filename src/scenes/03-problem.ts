@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { Clip } from '../core/clip';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
 import { ASSETS, mediaVideo, stillOver } from '../core/assets';
@@ -28,6 +29,7 @@ export function problem(): Scene {
   let knock: number | undefined;
   let narrated = false;
   // each shot's own sound (the nurse calling, the bell, the knock) moves with the scroll, like its clip
+  const clips = [0, 1, 2].map((i) => new Clip(() => videos[i]));
   const shotSounds = [ASSETS.audio.scene.nurse, ASSETS.audio.scene.bell, ASSETS.audio.scene.door].map((a) => new ScrubSound(a, { volume: 0.95 }));
 
   const setShot = (i: number) => {
@@ -101,7 +103,8 @@ export function problem(): Scene {
         const k = range(p, s.from, s.to);
         gsap.set(shots[i], { filter: `grayscale(${s.gray})`, scale: 1.02 + k * 0.05 });
         const v = videos[i];
-        if (v?.duration && i === idx) v.currentTime = k * v.duration;
+        clips[i].update(k, i === idx);
+        void v;
         shotSounds[i].update(k, i === idx);
       });
       // the nurse's shot lives in a hospital: a heart monitor keeps time under her call

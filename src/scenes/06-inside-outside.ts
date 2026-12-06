@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { Clip } from '../core/clip';
 import type { Scene } from '../core/scroll';
 import { range, isPassing } from '../core/scroll';
 import { ASSETS, mediaVideo, stillOver } from '../core/assets';
@@ -30,6 +31,8 @@ export function insideOutside(): Scene {
   let still: HTMLImageElement | null = null;
   let stillSolution: HTMLImageElement | null = null;
   let video: HTMLVideoElement | null = null;
+  const problemClip = new Clip(() => video);
+  const solutionClip = new Clip(() => solutionVideo);
   const nourSound = new ScrubSound(ASSETS.audio.scene.nour, { volume: 0.9 });
   const solutionSound = new ScrubSound(ASSETS.audio.scene.nourSolution, { volume: 0.9 });
   let solutionVideo: HTMLVideoElement | null = null;
@@ -253,8 +256,8 @@ export function insideOutside(): Scene {
         caption('ماما لفّت… وشافت الرسمة!', 2800);
         addSticker('session-recorded');
       }
-      const v = solution ? solutionVideo : video;
-      if (v?.duration) v.currentTime = (solution ? range(p, B.solution, B.done) : problemK) * v.duration;
+      problemClip.update(problemK, !solution && p >= B.play && p < B.pause);
+      solutionClip.update(range(p, B.solution, B.done), solution && p < B.done);
       if (video) video.style.opacity = solution ? '0' : '1';
       // inside the headset you hear the scene; outside (headset off) it falls away
       nourSound.update(problemK, p >= B.play && p < B.pause);

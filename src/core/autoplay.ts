@@ -11,17 +11,17 @@ import { caption, isNarrating } from './subtitles';
 
 /** seconds each scene takes when the film plays itself (story pace) */
 const PACE: Record<string, number> = {
-  '01': 42,
-  '02': 10,
-  '03': 34,
-  '04': 22,
-  '05': 34,
-  '06': 44,
-  '07': 34,
-  '08': 36,
-  '08b': 20,
-  '09': 34,
-  '10': 12,
+  '01': 36,
+  '02': 9,
+  '03': 32,
+  '04': 19,
+  '05': 28,
+  '06': 36,
+  '07': 28,
+  '08': 28,
+  '08b': 18,
+  '09': 30,
+  '10': 11,
 };
 const DEFAULT_PACE = 24;
 /** a visitor who scrolled gets the wheel back; the film resumes after they rest this long */
@@ -31,6 +31,13 @@ let playing = false;
 let wanted = false;
 let lastInput = 0;
 let pos = -1;
+let ease = 1;
+let holdUntil = 0;
+/** let another motion (a scene jump) finish before the film carries on by itself */
+export function holdAutoPlay(ms: number): void {
+  holdUntil = performance.now() + ms;
+  pos = -1;
+}
 let btn: HTMLButtonElement | null = null;
 const listeners = new Set<(on: boolean) => void>();
 
@@ -86,7 +93,8 @@ export function initAutoPlay(start = false): void {
 
   window.addEventListener('wheel', userTookOver, { passive: true });
   window.addEventListener('pointerdown', (e) => {
-    if ((e.target as HTMLElement).closest('.timeline')) userTookOver();
+    const t = e.target as HTMLElement;
+    if (t.closest('.timeline') && !t.closest('.scene-nav')) userTookOver();
   });
   window.addEventListener('touchstart', userTookOver, { passive: true });
   window.addEventListener('keydown', (e) => {
@@ -96,7 +104,7 @@ export function initAutoPlay(start = false): void {
   gsap.ticker.add((_t, deltaMs) => {
     const lenis = getLenis();
     const resting = performance.now() - lastInput > RESUME_AFTER_MS;
-    const run = wanted && resting && !lenis.isStopped && !document.hidden;
+    const run = wanted && resting && performance.now() > holdUntil && !lenis.isStopped && !document.hidden;
     if (run !== playing) {
       playing = run;
       listeners.forEach((fn) => fn(run));
@@ -107,10 +115,14 @@ export function initAutoPlay(start = false): void {
     const s = sceneAt(y);
     const room = s ? Math.max(1, s.height - innerHeight) : innerHeight;
     // while the narrator speaks the film slows right down, so no beat runs ahead of her words
-    const speed = (room / (s ? PACE[s.id] ?? DEFAULT_PACE : DEFAULT_PACE)) * (isNarrating() ? 0.3 : 1);
+    // the change of pace is eased, never a jolt
+    const target = isNarrating() ? 0.5 : 1;
+    ease += (target - ease) * Math.min(1, deltaMs / 600);
+    const speed = (room / (s ? PACE[s.id] ?? DEFAULT_PACE : DEFAULT_PACE)) * ease;
     const max = document.documentElement.scrollHeight - innerHeight;
     pos = Math.min(max, y + (speed * Math.min(deltaMs, 100)) / 1000);
     lenis.scrollTo(pos, { immediate: true, force: true });
+    void y;
     if (pos >= max - 1) setAutoPlay(false);
   });
 

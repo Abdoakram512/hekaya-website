@@ -1,3 +1,4 @@
+import { tier } from './quality';
 // Every media file the film expects. Drop a file at /public/assets/<path> and it is picked up automatically.
 // Missing files never crash the page: scenes fall back to drawn illustrations or synthesized audio.
 /** Which word sign each quiz option (a, b, c) shows. Correct answers: q1 a, q2 b, q3 c (see content/situations.ts). */
@@ -14,6 +15,7 @@ export const ASSETS = {
     mariamLayer: 'img/cold-open/mariam-layer.webp',
     corridorDark: 'img/cold-open/corridor-dark.webp',
     drillVideo: 'video/cold-open-drill.mp4',
+    drillTrack: 'video/cold-open-drill.track.json',
     classroomEmpty: 'img/cold-open/classroom-empty.webp',
     mariamEmpty: 'img/cold-open/mariam-empty.webp',
   },
@@ -180,6 +182,14 @@ export async function setVideoSrc(v: HTMLVideoElement, path: string): Promise<vo
       return;
     }
   }
+  // film clips: full HD on capable desktops, a lighter 720p cut on phones and weak machines
+  if (tier !== 0 && /^video\/.+\.mp4$/.test(path)) {
+    const light = path.replace(/\.mp4$/, '-720.mp4');
+    if (await exists(light)) {
+      v.src = url(light);
+      return;
+    }
+  }
   v.src = url(path);
 }
 
@@ -218,7 +228,8 @@ export async function mediaVideo(path: string, stage: HTMLElement, className: st
   void setVideoSrc(v, path);
   v.muted = true;
   v.playsInline = true;
-  v.preload = 'auto';
+  // only the opening clip loads straight away; the others start loading when their scene is near
+  v.preload = path === ASSETS.coldOpen.drillVideo ? 'auto' : 'metadata';
   stage.prepend(v);
   return v;
 }

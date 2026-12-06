@@ -22,7 +22,12 @@ export interface Scene {
 
 /** True while a scene is being updated only because the scroll jumped past it. Side effects (sound, captions) skip. */
 let passing = false;
-export const isPassing = (): boolean => passing;
+let jumping = false;
+/** while a scene jump glides past scenes, they don't stop it (no gates, no clips, no narration) */
+export const setJumping = (on: boolean): void => {
+  jumping = on;
+};
+export const isPassing = (): boolean => passing || jumping;
 
 export class SceneManager {
   private scenes: Scene[] = [];

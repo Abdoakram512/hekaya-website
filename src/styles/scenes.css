@@ -756,25 +756,7 @@ body.reduced .pr-shot--nurse #bubble {
   pointer-events: none;
 }
 
-/* Mariam is alive: she breathes while she builds (the cut-out never travels, it only breathes) */
-@keyframes mariam-breathe {
-  0%, 100% { transform: scale(1, 1) translateY(0); }
-  45% { transform: scale(1.004, 1.009) translateY(-0.15%); }
-}
-.co-mariam > img,
-.co-mariam-empty {
-  animation: mariam-breathe 3.8s ease-in-out infinite;
-}
-.co-mariam > img {
-  transform-origin: 78% 96%;
-}
-.co-mariam-empty {
-  transform-origin: 66% 96%;
-}
-body.reduced .co-mariam > img,
-body.reduced .co-mariam-empty {
-  animation: none;
-}
+
 
 .co-face {
   position: absolute;
@@ -782,4 +764,16 @@ body.reduced .co-mariam-empty {
   height: 2px;
   margin: -1px 0 0 -1px;
   pointer-events: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  /* the drill clip is framed exactly like the art above it, so Mariam stays on her spot */
+  .co video.co-drill {
+    /* the whole 16:9 frame is laid out (not clipped to the phone's width), because the clip's
+       camera pans and the phone's camera follows Mariam across it */
+    width: auto;
+    max-width: none;
+    height: 100%;
+    aspect-ratio: 16 / 9;
+    inset: 0 auto auto calc((100% - 100vh * 16 / 9) * 0.92);
+  }
 }

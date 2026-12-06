@@ -4,13 +4,13 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const DEFAULT_LERP = 0.08;
+const DEFAULT_LERP = 0.1;
 let lenis: Lenis;
 let velocity = 0;
 const velocityListeners = new Set<(v: number) => void>();
 
 export function initLenis(): Lenis {
-  lenis = new Lenis({ lerp: DEFAULT_LERP, smoothWheel: true, syncTouch: false });
+  lenis = new Lenis({ lerp: DEFAULT_LERP, smoothWheel: true, syncTouch: false, wheelMultiplier: 1.35, touchMultiplier: 1.6 });
 
   // Lenis is driven by GSAP's ticker so ScrollTrigger and Lenis share one clock.
   lenis.on('scroll', (e: Lenis) => {

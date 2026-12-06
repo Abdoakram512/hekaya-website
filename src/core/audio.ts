@@ -511,16 +511,15 @@ export class ScrubSound {
   private startedAt = 0;
   private offset = 0;
   private on = false;
+  private played = false;
   private watch = 0;
   private readonly base: number;
-  private readonly idleMs: number;
   private readonly slack: number;
   private readonly handle: Handle;
 
   constructor(path: string, opts: ScrubOpts = {}) {
     const channel = opts.channel ?? 'sfx';
     this.base = (opts.volume ?? 1) * channelVol[channel];
-    this.idleMs = opts.idleMs ?? 260;
     this.slack = opts.slack ?? 0.45;
     void loadBuffer(path).then((b) => (this.buf = b));
     this.handle = {
@@ -590,7 +589,7 @@ export class ScrubSound {
   }
 
   private idleCheck(): void {
-    if (this.src && scrollIdleMs() > this.idleMs) this.halt(220);
+    // the clip's sound plays through like the picture does; it never stops just because the scroll rests
     if (!this.on && !this.src) {
       clearInterval(this.watch);
       this.watch = 0;
@@ -602,17 +601,23 @@ export class ScrubSound {
     this.on = on && !isPassing();
     if (!this.on) {
       if (this.src) this.halt(250);
+      this.played = false;
       active.delete(this.handle);
       return;
     }
     if (!this.buf) return;
-    const want = pos * this.buf.duration;
-    const moving = scrollIdleMs() < this.idleMs;
+    const d = this.buf.duration;
+    const want = pos * d;
     if (!this.src) {
-      if (moving && want < this.buf.duration - 0.1) this.start(want);
+      // start once when the story arrives; after it has played to its end, stay quiet
+      if (!this.played && want < d - 0.1) {
+        this.played = true;
+        this.start(want);
+      }
       return;
     }
-    if (Math.abs(this.head() - want) > this.slack) this.start(want);
+    // re-sync only when the viewer jumps far from where the sound is
+    if (Math.abs(this.head() - want) > Math.max(this.slack, 1.2, d * 0.35)) this.start(want);
   }
 
   stop(ms = 250): void {

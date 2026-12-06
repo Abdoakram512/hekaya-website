@@ -96,7 +96,8 @@ export function initGrain(): void {
 }
 export const grain = {
   set(intensity: number) {
-    gsap.to(grainCanvas, { opacity: intensity, duration: 0.6 });
+    // a light touch of grain: enough to feel like film, never enough to muddy the picture
+    gsap.to(grainCanvas, { opacity: intensity * 0.45, duration: 0.6 });
   },
 };
 export const film = {
