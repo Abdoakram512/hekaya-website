@@ -8,23 +8,18 @@ import { letterbox, grain } from '../core/film-ui';
 import { signNarrator } from '../core/sign-narrator';
 import { narrate, paced, stopNarration } from '../core/subtitles';
 import { scrollToScene } from '../core/lenis';
-import { setState, state } from '../core/state';
-import { affiliation, credits } from '../content/credits';
+import { setState } from '../core/state';
+import { credits } from '../content/credits';
 
 const ar = (n: number) => String(n).padStart(2, '0').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 /** Scene 09 — end credits. The sign comes first, then the written name. */
 export function endCredits(): Scene {
   let roll: HTMLElement;
   let blocks: HTMLElement[] = [];
-  let thanks: HTMLElement;
-  let theEnd: HTMLElement;
-  let idleHint: HTMLElement;
   let music: Handle | null = null;
   let room: Handle | null = null;
   let shown = -2;
-  let endCued = false;
   let narrated = false;
-  let idle: number | undefined;
   const revealed = new Set<HTMLElement>();
 
   const reveal = (b: HTMLElement) => {
@@ -78,19 +73,8 @@ export function endCredits(): Scene {
           <p class="cr-open">والحكاية دي… ليها أبطال</p>
           ${credits.students.map((s, i) => block(s.name, s.slug, '', `${ar(i + 1)} / ${ar(credits.students.length)}`)).join('')}
           ${block(credits.supervisor.name, 'supervisor', 'cr-block--sup', 'تحت إشراف')}
-          <div class="cr-small">
-            ${affiliation() ? `<p>${affiliation()}</p>` : ''}
-            <p>صُنع بـ ElevenLabs · Dreamina · Three.js · GSAP · Lenis</p>
-            <p>بعض المشاهد المرئية منفّذة بالذكاء الاصطناعي، وإشارات اللغة مسجّلة ومراجَعة بشريًا.</p>
-          </div>
-          <p class="cr-thanks"></p>
-          <p class="cr-end">النهاية</p>
-          <p class="cr-idle">استنّى… لسه فيه حاجة</p>
         </div>`;
       roll = stage.querySelector('.cr-roll')!;
-      thanks = stage.querySelector('.cr-thanks')!;
-      theEnd = stage.querySelector('.cr-end')!;
-      idleHint = stage.querySelector('.cr-idle')!;
       blocks = [...stage.querySelectorAll<HTMLElement>('.cr-block')];
       // role text via textContent (never markup)
       const roles = [...credits.students.map((s) => s.role), credits.supervisor.title];
@@ -113,10 +97,6 @@ export function endCredits(): Scene {
       if (!music) music = play(ASSETS.audio.music.credits, 'pad', { channel: 'music', loop: true, volume: 0.5 });
       // a small hall: the team presents in a room, not in a void
       if (!room) room = play(ASSETS.audio.scene.auditorium, null, { channel: 'ambience', loop: true, volume: 0.35 });
-      // visitor name inserted with textContent only
-      thanks.textContent = state.visitorName
-        ? `وشكر خاص لـ ${state.visitorName}، لأنه شاف الحكاية للآخر.`
-        : 'وشكر خاص ليك، لأنك شفت الحكاية للآخر.';
     },
     leave(dir) {
       if (dir < 0) {
@@ -134,7 +114,8 @@ export function endCredits(): Scene {
       // The team is presented one at a time, like a documentary's closing introductions:
       // the opening line, then each student in the spotlight, then the supervisor, then the end.
       const n = blocks.length;
-      const idx = p < 0.07 ? -1 : p < 0.86 ? Math.min(n - 1, Math.floor(range(p, 0.07, 0.86) * n)) : n;
+      // (the developers' section and «النهاية» follow in their own scene)
+      const idx = p < 0.07 ? -1 : Math.min(n - 1, Math.floor(range(p, 0.07, 0.97) * n));
       if (idx !== shown) {
         const prev = shown;
         shown = idx;
@@ -159,16 +140,6 @@ export function endCredits(): Scene {
         const r = b.getBoundingClientRect();
         if (r.top < mid + 80 && r.bottom > mid - 80) reveal(b);
       });
-      gsap.set(theEnd, { opacity: range(p, 0.9, 0.95) });
-      // the hall answers the end with warm applause, once
-      if (p >= 0.92 && !endCued) {
-        endCued = true;
-        play(ASSETS.audio.scene.applause, null, { volume: 0.5 });
-      }
-      if (p < 0.9) endCued = false;
-      clearTimeout(idle);
-      idleHint.style.opacity = '0';
-      if (p > 0.95) idle = window.setTimeout(() => (idleHint.style.opacity = '0.7'), 3000);
     },
   };
 }

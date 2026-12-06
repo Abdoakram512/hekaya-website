@@ -1229,3 +1229,47 @@
     bottom: 6.5rem;
   }
 }
+.dv-people {
+  opacity: var(--dv-dim, 1);
+}
+.dv-end {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+  padding: 0 1.5rem;
+  text-align: center;
+  opacity: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.dv-end p {
+  margin: 0;
+}
+.dv-heart {
+  font: 500 clamp(24px, 2.8vw, 40px) / 1.6 var(--font-ruqaa);
+  color: var(--gold-soft);
+  max-width: 900px;
+}
+.dv-small {
+  color: var(--mute);
+  font-size: clamp(15px, 1.2vw, 18px);
+}
+.dv-thanks {
+  font-size: clamp(18px, 1.6vw, 24px);
+  color: var(--cream-dim);
+}
+.dv-the-end {
+  font: 700 clamp(54px, 7.84vw, 106px) var(--font-title);
+  color: var(--cream);
+  opacity: 0;
+}
+.dv-idle {
+  font-size: 15px;
+  color: var(--mute);
+  opacity: 0;
+  transition: opacity 0.8s;
+}

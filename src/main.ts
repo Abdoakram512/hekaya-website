@@ -71,8 +71,8 @@ new SceneManager(app).add(
   library(),
   signQuiz(),
   endCredits(),
-  postCredits(),
   developersScene(),
+  postCredits(),
 ).mount();
 initTransitions();
 

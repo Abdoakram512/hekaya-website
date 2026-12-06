@@ -22,7 +22,7 @@ const PACE: Record<string, number> = {
   '08b': 18,
   '09': 30,
   '10': 11,
-  '11': 16,
+  '11': 22,
 };
 const DEFAULT_PACE = 24;
 /** a visitor who scrolled gets the wheel back; the film resumes after they rest this long */
