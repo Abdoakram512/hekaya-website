@@ -1,6 +1,6 @@
 import type { Howl } from 'howler';
 import { exists, url } from './assets';
-import { isLeavingForward, narrationVolume, playNarration, scrollIdleMs } from './audio';
+import { isLeavingForward, narrationVolume, playNarration } from './audio';
 import { isPassing } from './scroll';
 
 export interface Cue {
@@ -9,22 +9,29 @@ export interface Cue {
   text: string;
 }
 
+let wrapEl: HTMLElement;
 let line: HTMLElement;
 let raf = 0;
 let manualTimer: number | undefined;
 let currentHowl: Howl | null = null;
 let token = 0;
-/** how long the reader may rest before the narrator waits for them */
-const NARRATION_IDLE_MS = 900;
+let suppressed = false;
 
 export function initSubtitles(): void {
-  const wrap = document.createElement('div');
-  wrap.className = 'subtitles';
-  wrap.setAttribute('aria-live', 'polite');
+  wrapEl = document.createElement('div');
+  wrapEl.className = 'subtitles';
+  wrapEl.setAttribute('aria-live', 'polite');
   line = document.createElement('div');
   line.className = 'subtitles__line';
-  wrap.appendChild(line);
-  document.body.appendChild(wrap);
+  wrapEl.appendChild(line);
+  document.body.appendChild(wrapEl);
+}
+
+/** Temporarily hides the subtitle pill (e.g. during freeze-frame typography that repeats the same line). */
+export function suppressSubtitles(on: boolean): void {
+  if (suppressed === on) return;
+  suppressed = on;
+  wrapEl?.classList.toggle('is-suppressed', on);
 }
 
 function show(text: string): void {
@@ -33,7 +40,7 @@ function show(text: string): void {
   line.classList.toggle('is-on', !!text);
 }
 
-/** true while a narration clip is speaking (not held, not finished) */
+/** true while a narration clip is speaking (not paused, not finished) */
 export const isNarrating = (): boolean => !!currentHowl && currentHowl.playing();
 
 export function clearSubtitles(): void {
@@ -80,8 +87,8 @@ function parseVtt(src: string): Cue[] {
 
 /**
  * Narration with synced subtitles.
- * If the audio file exists, cues follow its playback time.
- * Otherwise fallback cues play on a timer so the text still reads at speaking pace.
+ * If the audio file exists, cues follow its playback time naturally — never cutting the
+ * narrator off just because the viewer paused scrolling to listen and admire a frame.
  */
 export async function narrate(audioPath: string, subsPath: string, fallback: Cue[]): Promise<void> {
   if (isPassing()) return;
@@ -90,32 +97,28 @@ export async function narrate(audioPath: string, subsPath: string, fallback: Cue
   const howl = await playNarration(audioPath);
   const cues = (await loadCues(subsPath)) ?? fallback;
   if (mine !== token) {
-    // stopped while loading: a later scene has taken over
     howl?.unload();
     return;
   }
   currentHowl = howl;
   const t0 = performance.now();
-  // The voice follows the scroll: it holds when the reader stops, and carries on when they scroll again.
-  let held = false;
+  let pausedByTab = false;
   let ended = false;
   howl?.once('end', () => (ended = true));
-  const follow = () => {
+  const followTab = () => {
     if (!howl || ended) return;
-    const idle = scrollIdleMs() > NARRATION_IDLE_MS;
-    if (idle && !held) {
-      held = true;
-      howl.fade(howl.volume() as number, 0, 160);
-      window.setTimeout(() => held && howl.pause(), 170);
-    } else if (!idle && held) {
-      held = false;
-      if (!howl.playing()) howl.play();
-      howl.fade(howl.volume() as number, narrationVolume(), 180);
+    if (document.hidden && !pausedByTab) {
+      pausedByTab = true;
+      howl.pause();
+    } else if (!document.hidden && pausedByTab) {
+      pausedByTab = false;
+      howl.volume(narrationVolume());
+      howl.play();
     }
   };
   const tick = () => {
     if (mine !== token) return;
-    follow();
+    followTab();
     if (ended) {
       show('');
       return;
@@ -124,7 +127,7 @@ export async function narrate(audioPath: string, subsPath: string, fallback: Cue
     const cue = cues.find((c) => t >= c.start && t < c.end);
     show(cue ? cue.text : '');
     const last = cues[cues.length - 1];
-    if (t < (last?.end ?? 0) + 0.2) raf = requestAnimationFrame(tick);
+    if (t < (last?.end ?? 0) + 0.25) raf = requestAnimationFrame(tick);
     else show('');
   };
   cancelAnimationFrame(raf);

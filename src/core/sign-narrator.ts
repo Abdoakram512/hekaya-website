@@ -1,10 +1,11 @@
 import { isPassing } from './scroll';
 import { gsap } from 'gsap';
-import { exists, setVideoSrc } from './assets';
+import { exists, setVideoSrc, showPlaceholders } from './assets';
 
 /**
  * Picture-in-picture panel for the REAL sign-language narrator.
- * Gestures are never drawn or faked in code: if a clip is missing, a labelled card is shown instead.
+ * Gestures are never drawn or faked in code: when a clip is not yet recorded,
+ * the placeholder card only appears in ?dev mode so visitors never see broken dev boxes.
  */
 let panel: HTMLElement;
 let video: HTMLVideoElement;
@@ -28,18 +29,21 @@ export function initSignNarrator(): void {
 export const signNarrator = {
   current: () => currentClip,
   async play(path: string, opts: { scrub?: boolean } = {}) {
-    // never pop up a clip for a scene the scroll is only flying past
     if (isPassing()) return;
     scrub = !!opts.scrub;
-    panel.classList.add('is-on');
-    if (currentClip === path) return;
+    if (currentClip === path && panel.classList.contains('is-on')) return;
     currentClip = path;
     const has = await exists(path);
     if (currentClip !== path) return;
+    if (!has && !showPlaceholders()) {
+      panel.classList.remove('is-on', 'is-expanded', 'is-placeholder');
+      video.removeAttribute('src');
+      return;
+    }
+    panel.classList.add('is-on');
     panel.classList.toggle('is-placeholder', !has);
     ph.querySelector('small')!.textContent = path.split('/').pop()!;
     if (has) {
-      // WebM VP9 with alpha; Safari would need an HEVC .mov alternative (see Phase 9 references).
       void setVideoSrc(video, path);
       if (!scrub) void video.play().catch(() => undefined);
     } else video.removeAttribute('src');

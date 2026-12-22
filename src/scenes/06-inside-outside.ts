@@ -8,6 +8,7 @@ import { play, ScrubSound } from '../core/audio';
 import { caption, narrate, paced, stopNarration } from '../core/subtitles';
 import { letterbox, ripple } from '../core/film-ui';
 import { getLenis } from '../core/lenis';
+import { holdAutoPlay } from '../core/autoplay';
 import { addSticker } from '../core/state';
 import { cardCall, cardRepeat, cardWave, nourKitchen } from './art';
 
@@ -54,10 +55,11 @@ export function insideOutside(): Scene {
   let help: Help | null = null;
   let narrated = false;
 
-  /** Scroll to a beat — so pressing a tablet button really drives the film. */
+  /** Scroll to a beat — so pressing a tablet button really drives the film without autoplay fighting back. */
   const goTo = (beat: number) => {
+    holdAutoPlay(6000);
     const top = section.offsetTop + (section.offsetHeight - innerHeight) * beat + 2;
-    getLenis().scrollTo(top, { duration: 1.4 });
+    getLenis().scrollTo(top, { duration: 1.0, force: true });
   };
 
   const sendSignal = () => {
@@ -81,9 +83,9 @@ export function insideOutside(): Scene {
 
   const choose = (id: string, el?: HTMLElement) => {
     if (chosen === 'wave') return;
+    holdAutoPlay(5000);
     const card = CARDS.find((c) => c.id === id)!;
     if (!card.correct) {
-      // Never a red "wrong": a gentle shake and a hint, like a real session.
       if (el) gsap.fromTo(el, { x: -8 }, { x: 0, duration: 0.5, ease: 'elastic.out(1,0.3)' });
       hint.textContent = id === 'call' ? 'ماما مش سامعاه… جرّب تاني' : 'ماما مش شايفاها… جرّب تاني';
       gsap.fromTo(hint, { opacity: 0 }, { opacity: 1, duration: 0.3 });
@@ -96,10 +98,10 @@ export function insideOutside(): Scene {
       const r = el.getBoundingClientRect();
       ripple(r.left + r.width / 2, r.top + r.height / 2, 3);
     }
-    play(null, 'chime', { volume: 0.7 });
+    play(ASSETS.audio.scene.stickerWood, 'chime', { volume: 0.7 });
     setHelp(help === 'بتلميح' ? 'بتلميح' : 'مستقل');
     hint.textContent = '';
-    goTo(B.putOn + 0.01);
+    goTo(B.putOn + 0.04);
   };
 
   return {
@@ -132,28 +134,36 @@ export function insideOutside(): Scene {
           </svg>
           <div class="io-half io-outside">
             <p class="io-label">برّه النظارة</p>
-            <div class="tablet">
+            <div class="tablet" data-tab="control">
               <div class="tablet__screen">
                 <header class="dash-head">
                   <span class="dash-chip">ملف متابعة · طفل ٢٣١</span>
                   <span class="dash-chip dash-chip--level">المستوى الأول</span>
                 </header>
+                <div class="dash-tabs" role="tablist" aria-label="عرض لوحة الأخصائي">
+                  <button type="button" class="dash-tab is-on" data-tab="control" role="tab" aria-selected="true">التحكم</button>
+                  <button type="button" class="dash-tab" data-tab="track" role="tab" aria-selected="false">ملف المتابعة</button>
+                </div>
                 <p class="dash-situation">٠١ — ماما مش باصة ليّ</p>
-                <div class="dash-buttons">
-                  <button class="dash-btn dash-btn--play">▶ تشغيل المشهد</button>
-                  <button class="dash-btn dash-btn--pause">⏸ إيقاف</button>
-                  <button class="dash-btn dash-btn--ending" disabled>اختيار النهاية</button>
+                <div class="dash-panel dash-panel--control">
+                  <div class="dash-buttons">
+                    <button class="dash-btn dash-btn--play">▶ تشغيل المشهد</button>
+                    <button class="dash-btn dash-btn--pause">⏸ إيقاف</button>
+                    <button class="dash-btn dash-btn--ending" disabled>اختيار النهاية</button>
+                  </div>
+                  <p class="dash-status" aria-live="polite">جاهز</p>
                 </div>
-                <p class="dash-status" aria-live="polite">جاهز</p>
-                <p class="dash-sub">استجابة الطفل</p>
-                <div class="dash-chips">
-                  <button class="dash-pill">مستقل</button><button class="dash-pill">بتلميح</button><button class="dash-pill">بمساعدة</button>
-                </div>
-                <div class="dash-card">
-                  <div><span>الموقف الحالي</span><b data-row="scene">—</b></div>
-                  <div><span>نتيجة التفاعل</span><b data-row="result">—</b></div>
-                  <div><span>المساعدة</span><b data-row="help">—</b></div>
-                  <div><span>التقدّم</span><i class="dash-bar"><i></i></i></div>
+                <div class="dash-panel dash-panel--track">
+                  <p class="dash-sub">استجابة الطفل</p>
+                  <div class="dash-chips">
+                    <button class="dash-pill">مستقل</button><button class="dash-pill">بتلميح</button><button class="dash-pill">بمساعدة</button>
+                  </div>
+                  <div class="dash-card">
+                    <div><span>الموقف الحالي</span><b data-row="scene">—</b></div>
+                    <div><span>نتيجة التفاعل</span><b data-row="result">—</b></div>
+                    <div><span>المساعدة</span><b data-row="help">—</b></div>
+                    <div><span>التقدّم</span><i class="dash-bar"><i></i></i></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -179,10 +189,39 @@ export function insideOutside(): Scene {
       tap = stage.querySelector('.io-tap')!;
       question = stage.querySelector('.io-q')!;
 
-      btnPlay.addEventListener('click', () => goTo(B.play + 0.01));
-      btnPause.addEventListener('click', () => goTo(B.pause + 0.01));
-      btnEnding.addEventListener('click', () => goTo(B.choose + 0.01));
-      chips.forEach((c) => c.addEventListener('click', () => setHelp(c.textContent as Help)));
+      const tabletEl = stage.querySelector<HTMLElement>('.tablet')!;
+      const tabs = [...stage.querySelectorAll<HTMLButtonElement>('.dash-tab')];
+      tabs.forEach((tab) =>
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.tab!;
+          tabletEl.dataset.tab = target;
+          tabs.forEach((t) => {
+            const on = t.dataset.tab === target;
+            t.classList.toggle('is-on', on);
+            t.setAttribute('aria-selected', String(on));
+          });
+        }),
+      );
+
+      btnPlay.addEventListener('click', () => {
+        sendSignal();
+        goTo(B.play + 0.02);
+      });
+      btnPause.addEventListener('click', () => {
+        sendSignal();
+        goTo(B.pause + 0.02);
+      });
+      btnEnding.addEventListener('click', () => {
+        sendSignal();
+        goTo(B.choose + 0.04);
+      });
+      chips.forEach((c) =>
+        c.addEventListener('click', () => {
+          holdAutoPlay(4000);
+          sendSignal();
+          setHelp(c.textContent as Help);
+        }),
+      );
       cardsWrap.querySelectorAll<HTMLButtonElement>('.io-card').forEach((b) =>
         b.addEventListener('click', () => choose(b.dataset.id!, b)),
       );
@@ -194,6 +233,8 @@ export function insideOutside(): Scene {
     },
     enter() {
       letterbox.close(0.8);
+      nourSound.warm();
+      solutionSound.warm();
     },
     leave() {
       nourSound.stop();

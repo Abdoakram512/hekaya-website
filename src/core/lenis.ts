@@ -36,19 +36,75 @@ export function setLerp(value: number = DEFAULT_LERP): void {
   lenis.options.lerp = value;
 }
 
-/** Stops the scroll for a beat, then resumes. Used for freeze frames. */
+import { setJumping } from './scroll';
+import { holdAutoPlay } from './autoplay';
+
+/** First visible progress point per scene so chapter jumps never land on a dead black fade-in. */
+const ENTRY_OFFSET: Record<string, number> = {
+  '01': 0.03,
+  '02': 0.14,
+  '03': 0.04,
+  '04': 0.12,
+  '05': 0.1,
+  '06': 0.07,
+  '07': 0.04,
+  '08': 0.09,
+  '08b': 0.14,
+  '09': 0.03,
+  '11': 0.08,
+  '10': 0.16,
+};
+
+/** Stops the scroll for a beat, then resumes. Deliberate wheel/swipe can break free early so it never feels frozen. */
 export function pauseScroll(ms: number): Promise<void> {
   lenis.stop();
-  return new Promise((resolve) =>
-    setTimeout(() => {
+  document.body.classList.add('is-hold');
+  return new Promise((resolve) => {
+    let done = false;
+    let wheelSum = 0;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('touchmove', onTouch);
+      document.body.classList.remove('is-hold');
       lenis.start();
       resolve();
-    }, ms),
-  );
+    };
+    const onWheel = (e: WheelEvent) => {
+      wheelSum += Math.abs(e.deltaY);
+      if (wheelSum > 180) finish();
+    };
+    const onTouch = () => {
+      wheelSum += 60;
+      if (wheelSum > 180) finish();
+    };
+    const timer = window.setTimeout(finish, ms);
+    window.setTimeout(() => {
+      if (done) return;
+      window.addEventListener('wheel', onWheel, { passive: true });
+      window.addEventListener('touchmove', onTouch, { passive: true });
+    }, 450);
+  });
 }
 
 export function scrollToScene(id: string, immediate = false): void {
   const el = document.getElementById(`scene-${id}`);
   if (!el) return;
-  lenis.scrollTo(el, { immediate, duration: immediate ? 0 : 2.2, force: true });
+  const span = Math.max(0, el.offsetHeight - innerHeight);
+  const beat = ENTRY_OFFSET[id] ?? 0.05;
+  const targetY = el.offsetTop + span * beat;
+  const duration = immediate ? 0 : 1.6;
+  holdAutoPlay(duration * 1000 + 350);
+  setJumping(true);
+  lenis.start();
+  lenis.scrollTo(targetY, {
+    immediate,
+    duration,
+    force: true,
+    lock: !immediate,
+    onComplete: () => setJumping(false),
+  });
+  window.setTimeout(() => setJumping(false), duration * 1000 + 200);
 }

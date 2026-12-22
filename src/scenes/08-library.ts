@@ -70,9 +70,22 @@ export function library(): Scene {
   }
 
   let bed: Handle | null = null;
-  const shelf = narrationBeat(ASSETS.audio.narration.n08, ASSETS.subtitles.n08, ["خمستاشر موقف… من الحياة اليومية.", "تلات مستويات.", "من البيت… للمدرسة… للمستشفى.", "كل موقف بيعلّم الطفل… يلاحظ… يفهم… ويتصرّف."], 0.03);
+  let isActive = false;
+  let cachedDist = 0;
+  const shelf = narrationBeat(
+    ASSETS.audio.narration.n08,
+    ASSETS.subtitles.n08,
+    ['خمستاشر موقف… من الحياة اليومية.', 'تلات مستويات.', 'من البيت… للمدرسة… للمستشفى.', 'كل موقف بيعلّم الطفل… يلاحظ… يفهم… ويتصرّف.'],
+    0.03,
+  );
   let lastPage = -1;
   let lastFlip = 0;
+
+  const measureTrack = () => {
+    if (!track) return;
+    cachedDist = Math.max(0, track.scrollWidth - innerWidth + innerWidth * 0.14);
+  };
+
   return {
     id: '08',
     snap: { points: Array.from({ length: 15 }, (_, i) => 0.08 + (i / 14) * 0.87), window: 0.03 },
@@ -100,12 +113,19 @@ export function library(): Scene {
         const art = p.querySelector<HTMLElement>('.poster__art')!;
         const path = ASSETS.library.poster(n);
         if (await exists(path)) art.style.backgroundImage = `url(${url(path)})`;
+        const toggleFlip = () => {
+          const flipped = p.classList.toggle('is-flipped');
+          p.setAttribute('aria-pressed', String(flipped));
+        };
         p.addEventListener('click', (e) => {
           if ((e.target as HTMLElement).closest('.poster__trailer')) return openTrailer(n);
-          p.classList.toggle('is-flipped');
+          toggleFlip();
         });
         p.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') p.classList.toggle('is-flipped');
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleFlip();
+          }
         });
       });
 
@@ -115,17 +135,23 @@ export function library(): Scene {
       dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
       document.body.appendChild(dialog);
 
-      // Lenis velocity tilts the posters; an elastic ease settles them back.
-      const tilt = gsap.quickTo(posters, 'rotationY', { duration: 0.9, ease: 'elastic.out(1, 0.4)' });
+      measureTrack();
+      window.addEventListener('resize', measureTrack);
+
+      // Only tilt posters while Scene 08 is actually on screen (zero wasted GSAP tweens on other scenes!)
+      const tilt = gsap.quickTo(posters, 'rotationY', { duration: 0.85, ease: 'elastic.out(1, 0.45)' });
       onVelocity((v) => {
-        if (!isReduced()) tilt(Math.max(-8, Math.min(8, v * 0.35)));
+        if (isActive && !isReduced()) tilt(Math.max(-7, Math.min(7, v * 0.32)));
       });
     },
     enter() {
+      isActive = true;
+      measureTrack();
       letterbox.open(2.39);
-      bed = play(ASSETS.audio.sfx.projector, 'projector', { channel: 'ambience', loop: true, volume: 0.18 });
+      bed = play(ASSETS.audio.sfx.projector, 'projector', { channel: 'ambience', loop: true, volume: 0.16 });
     },
     leave() {
+      isActive = false;
       bed?.stop(500);
       bed = null;
       stopNarration();
@@ -133,17 +159,15 @@ export function library(): Scene {
     },
     update(p) {
       shelf(p);
-      // a page turns each time a new situation slides in
       const page = Math.floor(range(p, 0.08, 0.95) * situations.length);
       if (page !== lastPage && performance.now() - lastFlip > 380) {
         if (lastPage >= 0) play(ASSETS.audio.scene.pageFlip, null, { volume: 0.35 });
         lastFlip = performance.now();
       }
       lastPage = page;
-      // RTL: the track starts at the right edge and travels right to reveal what's on its left.
-      const distance = Math.max(0, track.scrollWidth - innerWidth + innerWidth * 0.12);
-      gsap.set(track, { x: range(p, 0.08, 0.95) * distance });
-      gsap.set(title, { opacity: 1 - range(p, 0.12, 0.2) * 0.6 });
+      const dist = cachedDist || Math.max(0, track.scrollWidth - innerWidth + innerWidth * 0.14);
+      gsap.set(track, { x: range(p, 0.08, 0.95) * dist });
+      gsap.set(title, { opacity: 1 - range(p, 0.12, 0.2) * 0.55 });
     },
   };
 }

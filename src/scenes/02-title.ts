@@ -51,31 +51,29 @@ export function title(): Scene {
       signNarrator.hide();
     },
     update(p) {
-      // Title fades in, a gold light sweeps across the letters with scroll.
-      const show = range(p, 0.02, 0.14);
-      const out = range(p, 0.42, 0.5);
+      const show = range(p, 0.01, 0.11);
+      const out = range(p, 0.34, 0.41);
       gsap.set(word, {
         opacity: show * (1 - out),
         scale: 0.94 + show * 0.06,
-        '--sweep': `${-40 + range(p, 0.05, 0.42) * 180}%`,
+        '--sweep': `${-40 + range(p, 0.04, 0.36) * 180}%`,
       });
-      gsap.set(tagline, { opacity: range(p, 0.2, 0.28) * (1 - out), y: (1 - range(p, 0.2, 0.28)) * 12 });
-      // the title lands on a real cinematic hit, after a short rise
+      gsap.set(tagline, { opacity: range(p, 0.14, 0.22) * (1 - out), y: (1 - range(p, 0.14, 0.22)) * 12 });
       if (lastP < 0.03 && p >= 0.03) play(ASSETS.audio.scene.riser, null, { volume: 0.5 });
-      if (lastP < 0.12 && p >= 0.12) {
-        play(ASSETS.audio.scene.impact, 'titleHit', { volume: 0.95 });
+      if (lastP < 0.1 && p >= 0.1) {
+        play(ASSETS.audio.scene.impact, 'titleHit', { volume: 0.9 });
         play(ASSETS.audio.sfx.titleHit, null, { volume: 0.4 });
       }
-      if (p > 0.45) signNarrator.collapse();
+      if (p > 0.4) signNarrator.collapse();
       else if (p > 0.02) signNarrator.expand();
 
-      // Opening credits: three cards, one after another.
+      // Opening credits: back-to-back cleanly AFTER the title has fully faded out.
       cards.forEach((c, i) => {
-        const a = 0.5 + i * 0.15;
-        const k = range(p, a, a + 0.05) * (1 - range(p, a + 0.11, a + 0.15));
-        gsap.set(c, { opacity: k, y: (1 - k) * 10, filter: `blur(${(1 - k) * 6}px)` });
+        const a = 0.44 + i * 0.17;
+        const k = range(p, a, a + 0.04) * (1 - range(p, a + 0.13, a + 0.17));
+        gsap.set(c, { opacity: k, y: (1 - k) * 10 });
       });
-      timeline.show(p > 0.9);
+      timeline.show(p > 0.85);
       lastP = p;
     },
   };

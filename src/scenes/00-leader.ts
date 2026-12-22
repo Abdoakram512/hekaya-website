@@ -40,10 +40,11 @@ export function runLeader(): Promise<void> {
         <span>شغّل الصوت</span>
       </button>
     </div>
-    <div class="leader__gate" hidden>
-      <p class="leader__hint">لأفضل تجربة: شغّل الصوت وافتح الشاشة كاملة</p>
-      <button class="btn-gold leader__start">ابدأ العرض</button>
-    </div>
+    <form class="leader__gate" hidden novalidate>
+      <input id="visitor-name" class="leader__inline-name" name="visitor-name" maxlength="24" autocomplete="given-name" placeholder="اسمك عشان نهديك التترات (اختياري)" aria-label="اسمك (اختياري)" />
+      <button type="submit" class="btn-gold leader__start">ابدأ الحكاية</button>
+      <p class="leader__hint">يُفضّل تشغيل الصوت · الفيلم يتحرك تلقائيًا أو بالسكرول</p>
+    </form>
     <div class="leader__count" hidden>
       <canvas class="leader__canvas" aria-hidden="true"></canvas>
       <div class="leader__num" aria-live="polite"></div>
@@ -53,48 +54,40 @@ export function runLeader(): Promise<void> {
         <strong>تنبيه</strong>
         <p>يحتوي هذا الفيلم على مشاهد صمت.</p>
       </div>
-    </div>
-    <form class="leader__name" hidden novalidate>
-      <label for="visitor-name">قبل ما نبدأ… اسمك إيه؟</label>
-      <input id="visitor-name" name="visitor-name" maxlength="24" autocomplete="given-name" />
-      <p class="leader__error" role="alert"></p>
-      <div class="leader__actions">
-        <button type="submit" class="btn-gold">يلا بينا</button>
-        <button type="button" class="btn-link leader__skip">تخطّى</button>
-      </div>
-    </form>`;
+    </div>`;
   document.body.appendChild(el);
 
   const $ = <T extends HTMLElement>(s: string) => el.querySelector(s) as T;
   let stopLoaderSound: (ms?: number) => void = () => undefined;
 
-  // the loader: the opening's pictures, clip, voice and first sounds load while the hook plays
   const ready = runLoader();
 
   return new Promise((resolve) => {
     void ready.then(() => {
-      // the start button takes the place of the progress, under the logo
-      const gate = $('.leader__gate');
+      const gate = $<HTMLFormElement>('.leader__gate');
+      $('.ld-sound').hidden = true;
       $('.ld-slot').appendChild(gate);
       gate.hidden = false;
-      gsap.fromTo(gate, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out' });
+      gsap.fromTo(gate, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' });
       $<HTMLButtonElement>('.leader__start').focus({ preventScroll: true });
     });
-    $('.leader__start').addEventListener(
-      'click',
-      async () => {
+    $<HTMLFormElement>('.leader__gate').addEventListener(
+      'submit',
+      async (e) => {
+        e.preventDefault();
+        const nameVal = $<HTMLInputElement>('#visitor-name').value.trim();
+        setState({ visitorName: nameVal ? nameVal.slice(0, 24) : null });
         await unlock();
-        const projector = play(ASSETS.audio.sfx.projector, 'projector', { loop: true, volume: 0.6 });
+        const projector = play(ASSETS.audio.sfx.projector, 'projector', { loop: true, volume: 0.55 });
         film.scratches(true);
-        stopLoaderSound(600);
+        stopLoaderSound(450);
         await fade($('.leader__load'), false);
         await countdown(projector);
         await warning();
-        await askName();
         film.scratches(false);
         gsap.to(el, {
           opacity: 0,
-          duration: 1,
+          duration: 0.75,
           onComplete: () => {
             el.remove();
             document.body.classList.remove('is-locked');
@@ -113,53 +106,45 @@ export function runLeader(): Promise<void> {
     const pct = $('.ld-pct');
     const blocks = [...el.querySelectorAll<HTMLElement>('.ld-blocks i')];
     const tease = $('.ld-tease');
-    // a hook, not a spoiler: the theme of the film without a word of its plot
-    const lines = ['فيه حكايات… بتتسمع.', 'وفيه حكايات…', '…بتتشاف.'];
+    const lines = ['فيه حكايات بتتسمع…', 'وفيه حكايات بتتشاف.'];
     const toAr = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
     let target = 0;
     let shown = 0;
     let line = -1;
-    // ---- the loader's sound: a low suspense bed and a clock, a soft tick for each block,
-    // and a rise into a hit when it's ready. Browsers only allow sound after a tap,
-    // so it starts on the first tap anywhere (or on the sound button).
     let bed: Handle[] = [];
     let soundOn = false;
     let litBefore = 0;
     const soundBtn = $('.ld-sound');
+    let leaving = false;
     const startSound = async (auto = false) => {
       if (soundOn || !el.isConnected) return;
       await unlock();
       if (leaving || !el.isConnected) return;
-      // without a tap the browser may still refuse: then wait for the first tap
       if (auto && !audioRunning()) return;
       soundOn = true;
       soundBtn.classList.add('is-on');
       bed = [
-        play(ASSETS.audio.scene.drone, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.4 }),
-        play(ASSETS.audio.scene.wallClock, null, { channel: 'ambience', loop: true, volume: 0.3 }),
+        play(ASSETS.audio.scene.drone, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.35 }),
+        play(ASSETS.audio.scene.wallClock, null, { channel: 'ambience', loop: true, volume: 0.25 }),
       ];
     };
-    let leaving = false;
-    stopLoaderSound = (ms = 700) => {
+    stopLoaderSound = (ms = 500) => {
       leaving = true;
       bed.forEach((h) => h.stop(ms));
       bed = [];
     };
     const onFirstTap = () => void startSound();
-    for (const ev of ['pointerdown', 'pointerup', 'click', 'keydown', 'touchstart', 'touchend'] as const)
+    for (const ev of ['pointerdown', 'click', 'keydown', 'touchstart'] as const)
       window.addEventListener(ev, onFirstTap, { once: true, passive: true });
     soundBtn.addEventListener('click', onFirstTap);
-    // try straight away: browsers that already trust the site (or allow autoplay) start the sound with no tap at all
     void startSound(true);
-    window.setTimeout(() => void startSound(true), 600);
     const say = (text: string) => {
       gsap.to(tease, {
         opacity: 0,
-        filter: 'blur(6px)',
-        duration: 0.25,
+        duration: 0.18,
         onComplete: () => {
           tease.textContent = text;
-          gsap.to(tease, { opacity: 1, filter: 'blur(0px)', duration: 0.45 });
+          gsap.to(tease, { opacity: 1, duration: 0.32 });
         },
       });
     };
@@ -167,50 +152,44 @@ export function runLeader(): Promise<void> {
       if (line < lines.length - 1) say(lines[++line]);
     };
     nextLine();
-    const teaser = window.setInterval(nextLine, 1900);
-    // the shown number eases toward the real progress, so it never jumps
+    const teaser = window.setInterval(nextLine, 1100);
     let raf = 0;
     const tick = () => {
-      shown += (target - shown) * 0.08;
-      if (target >= 1 && 1 - shown < 0.004) shown = 1;
+      shown += (target - shown) * 0.16;
+      if (target >= 1 && 1 - shown < 0.008) shown = 1;
       const v = Math.round(shown * 100);
       pct.textContent = `${toAr(v)}٪`;
       pct.setAttribute('aria-valuenow', String(v));
       load.style.setProperty('--k', shown.toFixed(4));
       const lit = Math.round(shown * blocks.length);
       blocks.forEach((b, i) => b.classList.toggle('on', i < lit));
-      if (soundOn && lit > litBefore) play(ASSETS.audio.scene.key, 'tick', { volume: 0.22 + (lit / blocks.length) * 0.2 });
+      if (soundOn && lit > litBefore) play(ASSETS.audio.scene.key, 'tick', { volume: 0.2 + (lit / blocks.length) * 0.18 });
       litBefore = lit;
       if (shown < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     const started = performance.now();
-    await preloadCritical((k) => (target = k));
+    await preloadCritical((k) => (target = k), 7500);
     target = 1;
-    // long enough for the hook to land, even on a fast connection
-    const minMs = isReduced() ? 800 : lines.length * 1900 + 400;
+    // Fast, crisp reveal: just long enough for the poetic hook to land (~2.0s max artificial floor)
+    const minMs = isReduced() ? 400 : 2000;
     await wait(Math.max(0, minMs - (performance.now() - started)));
-    while (shown < 1) await wait(50);
+    while (shown < 1) await wait(30);
     cancelAnimationFrame(raf);
     clearInterval(teaser);
-    // a rise… then the hit, on the flash
-    if (soundOn) {
-      play(ASSETS.audio.scene.riser, null, { volume: 0.55 });
-      await wait(1400);
-      play(ASSETS.audio.scene.impact, 'titleHit', { volume: 0.75 });
-    }
+    if (soundOn) play(ASSETS.audio.scene.impact, 'titleHit', { volume: 0.65 });
     load.classList.add('is-ready');
     say('جاهز تشوفها؟');
-    await gsap.to($('.ld-progress'), { opacity: 0, y: -6, duration: 0.5, delay: 0.5 });
+    await gsap.to($('.ld-progress'), { opacity: 0, y: -6, duration: 0.35 });
     $('.ld-progress').remove();
   }
 
   async function fade(node: HTMLElement, show: boolean) {
     if (show) {
       node.hidden = false;
-      await gsap.fromTo(node, { opacity: 0 }, { opacity: 1, duration: 0.6 });
+      await gsap.fromTo(node, { opacity: 0 }, { opacity: 1, duration: 0.45 });
     } else {
-      await gsap.to(node, { opacity: 0, duration: 0.5 });
+      await gsap.to(node, { opacity: 0, duration: 0.35 });
       node.hidden = true;
     }
   }
@@ -220,25 +199,25 @@ export function runLeader(): Promise<void> {
     const num = $('.leader__num');
     const canvas = $<HTMLCanvasElement>('.leader__canvas');
     box.hidden = false;
-    const size = Math.min(innerWidth, innerHeight) * 0.8;
+    const size = Math.min(innerWidth, innerHeight) * 0.72;
     canvas.width = canvas.height = size * devicePixelRatio;
     canvas.style.width = canvas.style.height = `${size}px`;
     const g = canvas.getContext('2d')!;
     g.scale(devicePixelRatio, devicePixelRatio);
 
-    for (let n = 5; n >= 1; n--) {
+    // Crisp 3-2-1 academy leader (1.8s total — punchy cinema feel without boredom)
+    for (let n = 3; n >= 1; n--) {
       num.textContent = AR_DIGITS[n];
-      play(ASSETS.audio.sfx.leaderTick, 'leaderTick', { volume: 0.8 });
+      play(ASSETS.audio.sfx.leaderTick, 'leaderTick', { volume: 0.75 });
       if (isReduced()) {
-        gsap.fromTo(num, { opacity: 0 }, { opacity: 1, duration: 0.3 });
-        await wait(800);
+        gsap.fromTo(num, { opacity: 0 }, { opacity: 1, duration: 0.2 });
+        await wait(450);
         continue;
       }
-      // Academy leader: sweeping hand over concentric circles.
       await new Promise<void>((res) => {
         const start = performance.now();
         const frame = (t: number) => {
-          const k = Math.min(1, (t - start) / 950);
+          const k = Math.min(1, (t - start) / 600);
           drawLeader(g, size, k);
           if (k < 1) requestAnimationFrame(frame);
           else res();
@@ -247,46 +226,19 @@ export function runLeader(): Promise<void> {
       });
     }
     num.textContent = '';
-    // two frames of white, then black
     box.style.background = '#fff';
-    await wait(70);
+    await wait(55);
     box.style.background = '#000';
-    projector.stop(800);
-    await wait(300);
+    projector.stop(500);
+    await wait(180);
     box.hidden = true;
   }
 
   async function warning() {
     const w = $('.leader__warn');
     await fade(w, true);
-    await wait(3000);
+    await wait(1600);
     await fade(w, false);
-  }
-
-  function askName(): Promise<void> {
-    const form = $<HTMLFormElement>('.leader__name');
-    const input = $<HTMLInputElement>('#visitor-name');
-    const err = $('.leader__error');
-    void fade(form, true).then(() => input.focus());
-    input.addEventListener('input', () => (err.textContent = ''));
-    return new Promise((res) => {
-      const done = async (name: string | null) => {
-        setState({ visitorName: name });
-        await fade(form, false);
-        res();
-      };
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const v = input.value.trim();
-        if (!v) {
-          err.textContent = 'اكتب اسمك أو دوس تخطّى';
-          input.focus();
-          return;
-        }
-        void done(v.slice(0, 24));
-      });
-      $('.leader__skip').addEventListener('click', () => void done(null));
-    });
   }
 }
 

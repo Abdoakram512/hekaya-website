@@ -21,7 +21,7 @@ import './styles/scenes2.css';
 
 import { initLenis } from './core/lenis';
 import { initMotion } from './core/motion';
-import { initClock, initControls, initGrain, initLetterbox, initRipples, initTimeline, initVhs } from './core/film-ui';
+import { initClock, initControls, initGrain, initLetterbox, initRipples, initStickerToast, initTimeline, initVhs } from './core/film-ui';
 import { initSubtitles } from './core/subtitles';
 import { initSignNarrator } from './core/sign-narrator';
 import { initDebug } from './core/debug';
@@ -55,6 +55,7 @@ initTimeline();
 initSubtitles();
 initSignNarrator();
 initControls();
+initStickerToast();
 initRipples();
 initClock();
 initDebug();
@@ -82,18 +83,26 @@ if (params.get('test') === 'film') initFilmBench();
 // The film plays itself at story pace once the visitor presses start (?auto starts it straight away).
 initAutoPlay(params.has('auto'));
 initNav();
-// effects decoded and clips buffered in the background, so every sound lands on its frame
+
+// Smart background warming: warm essential SFX on non-saveData connections; clips warm lazily per scene.
 setTimeout(() => {
-  const paths: string[] = [];
-  const walk = (o: unknown) => {
-    if (typeof o === 'string') {
-      if (o.endsWith('.mp3') && !o.includes('/narration/')) paths.push(o);
-    } else if (o && typeof o === 'object') Object.values(o).forEach(walk);
-  };
-  walk(ASSETS.audio);
-  warmSounds(paths);
-  warmClips();
-}, 2500);
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (conn?.saveData) return;
+  const essentialSfx = [
+    ASSETS.audio.sfx.clockTick,
+    ASSETS.audio.sfx.titleHit,
+    ASSETS.audio.sfx.lowSwell,
+    ASSETS.audio.scene.impact,
+    ASSETS.audio.scene.riser,
+    ASSETS.audio.scene.whoosh,
+    ASSETS.audio.scene.filmBurn,
+    ASSETS.audio.scene.shutterFreeze,
+    ASSETS.audio.scene.headsetSeal,
+    ASSETS.audio.scene.stickerWood,
+  ];
+  warmSounds(essentialSfx);
+  if (innerWidth >= 820) warmClips();
+}, 3200);
 
 // ?skip jumps past the intro overlay (handy while developing).
 if (!params.has('skip') && params.get('test') !== 'film') void runLeader().then(() => setAutoPlay(true));

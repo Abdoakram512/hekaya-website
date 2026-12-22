@@ -221,7 +221,8 @@ function playFile(path: string, vol: number, loop: boolean, onEnd: () => void): 
       setTimeout(() => howl.stop(id), fadeMs + 50);
     },
     setVolume(v, fadeMs = 200) {
-      howl.fade(howl.volume(id) as number, v, fadeMs, id);
+      if (fadeMs <= 0) howl.volume(v, id);
+      else howl.fade(howl.volume(id) as number, v, fadeMs, id);
     },
   };
 }
@@ -558,6 +559,7 @@ export interface ScrubOpts {
  */
 export class ScrubSound {
   private buf: AudioBuffer | null = null;
+  private loading = false;
   private src: AudioBufferSourceNode | null = null;
   private gain: GainNode | null = null;
   private startedAt = 0;
@@ -566,21 +568,31 @@ export class ScrubSound {
   private played = false;
   private rate = 1;
   private watch = 0;
+  private readonly path: string;
   private readonly base: number;
   private readonly slack: number;
   private readonly handle: Handle;
 
   constructor(path: string, opts: ScrubOpts = {}) {
+    this.path = path;
     const channel = opts.channel ?? 'sfx';
     this.base = (opts.volume ?? 1) * channelVol[channel];
     this.slack = opts.slack ?? 0.45;
-    void loadBuffer(path).then((b) => (this.buf = b));
     this.handle = {
       channel,
       baseVolume: this.base,
       stop: (ms) => this.stop(ms),
       setVolume: (v, ms = 200) => this.ramp(v, ms),
     };
+  }
+
+  /** Warm this clip's audio buffer when its scene is approaching. */
+  warm(): void {
+    if (this.buf || this.loading) return;
+    this.loading = true;
+    void loadBuffer(this.path).then((b) => {
+      this.buf = b;
+    });
   }
 
   private ramp(v: number, ms: number): void {
@@ -617,7 +629,7 @@ export class ScrubSound {
     this.startedAt = c.currentTime;
     this.ramp(silenced ? 0 : this.base, 120);
     active.add(this.handle);
-    if (!this.watch) this.watch = window.setInterval(() => this.idleCheck(), 80);
+    if (!this.watch) this.watch = window.setInterval(() => this.idleCheck(), 250);
   }
 
   private halt(ms: number): void {
@@ -643,7 +655,6 @@ export class ScrubSound {
   }
 
   private idleCheck(): void {
-    // the clip's sound plays through like the picture does; it never stops just because the scroll rests
     if (!this.on && !this.src) {
       clearInterval(this.watch);
       this.watch = 0;
@@ -659,18 +670,17 @@ export class ScrubSound {
       active.delete(this.handle);
       return;
     }
+    this.warm();
     if (!this.buf) return;
     const d = this.buf.duration;
     const want = pos * d;
     if (!this.src) {
-      // start once when the story arrives; after it has played to its end, stay quiet
       if (!this.played && want < d - 0.1) {
         this.played = true;
         this.start(want);
       }
       return;
     }
-    // re-sync only when the viewer jumps far from where the sound is
     if (Math.abs(this.head() - want) > Math.max(this.slack, 1.2, d * 0.35)) this.start(want);
   }
 
@@ -679,21 +689,23 @@ export class ScrubSound {
     this.played = false;
     this.halt(softFade(ms));
     active.delete(this.handle);
+    if (this.watch) {
+      clearInterval(this.watch);
+      this.watch = 0;
+    }
   }
 
-  /** start (or re-sync) the sound at a time in seconds — used to lock it to its clip's picture */
-  /** follow the picture's playback speed */
   setRate(r: number): void {
     this.rate = r;
     if (this.src) this.src.playbackRate.value = r;
   }
   startAt(sec: number): void {
+    this.warm();
     if (!this.buf || sec >= this.buf.duration - 0.05) return;
     this.on = true;
     this.played = true;
     this.start(sec);
   }
-  /** seconds into the sound right now, or -1 when silent */
   position(): number {
     return this.src ? this.head() : -1;
   }

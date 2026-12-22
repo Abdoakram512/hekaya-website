@@ -116,9 +116,9 @@ export function resolution(): Scene {
       });
     },
     enter() {
-      // a taller frame when the clip is here, so its alarm light (top of the shot) stays in view
       letterbox.open(video ? 1.85 : 2.39);
       restore(100);
+      clipSound.warm();
     },
     leave(dir) {
       if (dir < 0) unpush();
@@ -144,13 +144,9 @@ export function resolution(): Scene {
       const alarmOn = p >= 0.1 && p < 0.45;
       stage.classList.toggle('is-alarm', alarmOn && p < 0.38);
       gsap.set(light, { opacity: alarmOn ? 1 : 0 });
-      // …but this time it turns warm gold once she has followed it
       light.classList.toggle('is-gold', p >= 0.38);
-      // the same alarm as the opening: it starts at once, full level — no fade-in
-      if (crossed(0.1)) alarm = play(ASSETS.audio.scene.alarmReal, 'alarm', { loop: true, volume: 0.95 });
-      // the class walks out in order
+      if (crossed(0.1)) alarm = play(ASSETS.audio.scene.alarmReal, 'alarm', { loop: true, volume: 0.9 });
       if (crossed(0.3)) play(ASSETS.audio.scene.footsteps, null, { volume: 0.7 });
-      // at the assembly point the score finally opens: the one warm musical moment of the film
       if (crossed(0.47)) play(ASSETS.audio.scene.reveal, null, { channel: 'music', volume: 0.8 });
       if (crossedBack(0.1) || crossed(0.45)) {
         alarm?.stop(500);
@@ -168,11 +164,11 @@ export function resolution(): Scene {
         ripple(r.left + r.width / 2, r.top + r.height / 2, 3);
       }
 
-      // she joins the line and follows the exit sign
+      // she joins the line and follows the exit sign — scale covers the rightward pan with zero margin gap
       const walk = range(p, 0.26, 0.44);
       gsap.set(kids, { x: `${-range(p, 0.12, 0.3) * 38}%`, opacity: 1 - range(p, 0.12, 0.3) * 0.6 });
       gsap.set(mariam, { x: `${-walk * 62}%`, y: -walk * 30 });
-      gsap.set(world, { x: `${walk * 8}%`, scale: 1.04 });
+      gsap.set(world, { x: `${walk * 4}%`, scale: 1.1 });
       if (crossed(0.28)) caption('شافت علامة الخروج… ومشيت مع الصف.', 2800);
       // the generated clip (Mariam stands up and joins the line) takes over the walk
       if (video) {

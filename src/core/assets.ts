@@ -22,8 +22,11 @@ export const ASSETS = {
   /** Still key frames (Dreamina) shown until / under the generated clips. */
   stills: {
     nurse: 'img/keyframes/nurse.webp',
+    nursePortrait: 'img/keyframes/nurse-portrait.webp',
     bell: 'img/keyframes/bell.webp',
+    bellPortrait: 'img/keyframes/bell-portrait.webp',
     door: 'img/keyframes/door.webp',
+    doorPortrait: 'img/keyframes/door-portrait.webp',
     nour: 'img/keyframes/nour.webp',
     nourSolution: 'img/keyframes/nour-solution.webp',
   },
@@ -55,6 +58,7 @@ export const ASSETS = {
     developer: (slug: string) => `img/team/dev-${slug}.webp`,
   },
   postCredits: 'video/post-credits.mp4',
+  postCreditsHero: 'img/post-credits-hero.webp',
   vr: { classroom360: 'img/360/classroom-360.webp', classroomPano: 'img/360/classroom-pano.webp' },
   signs: {
     title: 'signs/narrator/n02-title.webm',
@@ -124,6 +128,10 @@ export const ASSETS = {
       digit: 'audio/scenes/digit.mp3',
       key: 'audio/scenes/key.mp3',
       headset: 'audio/scenes/headset.mp3',
+      headsetSeal: 'audio/scenes/headset-seal.mp3',
+      stickerWood: 'audio/scenes/sticker-wood.mp3',
+      filmBurn: 'audio/scenes/film-burn.mp3',
+      shutterFreeze: 'audio/scenes/shutter-freeze.mp3',
     },
   },
   subtitles: {
@@ -142,6 +150,10 @@ export const ASSETS = {
 
 export const url = (path: string): string => `${import.meta.env.BASE_URL}assets/${path}`;
 
+/** Developer placeholders are hidden for real visitors and only shown when ?dev is in the URL. */
+export const showPlaceholders = (): boolean =>
+  typeof location !== 'undefined' && new URLSearchParams(location.search).has('dev');
+
 const cache = new Map<string, Promise<boolean>>();
 
 /** Resolves true if the file exists (HEAD request), false otherwise. Never rejects. */
@@ -157,8 +169,9 @@ export function exists(path: string): Promise<boolean> {
   return cache.get(path)!;
 }
 
-/** Small dashed label that tells the team which file is still missing. */
-export function placeholderTag(path: string, parent: HTMLElement): HTMLElement {
+/** Small dashed label that tells the team which file is still missing (only shown with ?dev). */
+export function placeholderTag(path: string, parent: HTMLElement): HTMLElement | null {
+  if (!showPlaceholders()) return null;
   const tag = document.createElement('div');
   tag.className = 'ph-tag';
   tag.textContent = `placeholder · ${path}`;

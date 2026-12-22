@@ -70,13 +70,17 @@ export function problem(): Scene {
       shots = [...stage.querySelectorAll<HTMLElement>('.pr-shot')];
       finalLine = stage.querySelector('.pr-final')!;
       SHOTS.forEach((s, i) => {
-        void stillOver(ASSETS.stills[s.key as 'nurse' | 'bell' | 'door'], shots[i], 'pr-still');
-        void mediaVideo(s.video, shots[i], 'pr-video').then((v) => (videos[i] = v));
+        const portraitKey = `${s.key}Portrait` as 'nursePortrait' | 'bellPortrait' | 'doorPortrait';
+        const landscapeKey = s.key as 'nurse' | 'bell' | 'door';
+        const isPortrait = matchMedia('(max-aspect-ratio: 1/1)').matches;
+        void stillOver(isPortrait ? ASSETS.stills[portraitKey] : ASSETS.stills[landscapeKey], shots[i], 'pr-still');
+        if (!isPortrait) void mediaVideo(s.video, shots[i], 'pr-video').then((v) => (videos[i] = v));
       });
     },
     enter() {
       letterbox.open(2.39);
       timeline.show(true);
+      shotSounds.forEach((s) => s.warm());
     },
     leave() {
       ward?.stop(300);
@@ -101,10 +105,9 @@ export function problem(): Scene {
       setShot(idx);
       SHOTS.forEach((s, i) => {
         const k = range(p, s.from, s.to);
-        gsap.set(shots[i], { filter: `grayscale(${s.gray})`, scale: 1.02 + k * 0.05 });
-        const v = videos[i];
-        clips[i].update(k, i === idx);
-        void v;
+        gsap.set(shots[i], { filter: `grayscale(${s.gray})`, scale: 1.02 + k * 0.06 });
+        if (videos[i]) clips[i].update(k, i === idx);
+        else shotSounds[i].update(k, i === idx);
       });
       // the nurse's shot lives in a hospital: a heart monitor keeps time under her call
       const inWard = idx === 0;
@@ -123,7 +126,7 @@ export function problem(): Scene {
       if (p >= 0.62) {
         const mem = shots[2];
         mem.style.visibility = 'visible';
-        gsap.set(mem, { opacity: 0.32 - range(p, 0.62, 0.97) * 0.14, filter: 'grayscale(1) blur(5px) brightness(0.7)', scale: 1.07 + range(p, 0.62, 1) * 0.04 });
+        gsap.set(mem, { opacity: 0.3 - range(p, 0.62, 0.97) * 0.14, filter: 'grayscale(1) brightness(0.62)', scale: 1.08 + range(p, 0.62, 1) * 0.04 });
       } else gsap.set(shots[2], { opacity: 1 });
       if (p >= 0.62 && !narrated) {
         narrated = true;

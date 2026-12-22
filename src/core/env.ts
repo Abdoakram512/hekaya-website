@@ -13,6 +13,7 @@ export async function loadEnvironment(renderer: THREE.WebGLRenderer, scene: THRE
     scene.environment = pmrem.fromEquirectangular(tex).texture;
     scene.environmentIntensity = intensity * k;
     tex.dispose();
+    pmrem.dispose();
   };
   const hdr = `hdri/${name}.hdr`;
   if (await exists(hdr)) {

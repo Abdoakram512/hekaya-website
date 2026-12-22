@@ -168,8 +168,8 @@ body.is-rewinding #app {
 .timeline__tick {
   position: absolute;
   top: 50%;
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 24px;
   transform: translate(-50%, -50%);
   background: transparent;
   border: 0;
@@ -178,50 +178,125 @@ body.is-rewinding #app {
 .timeline__tick::after {
   content: "";
   position: absolute;
-  inset: 4px 6px;
-  background: rgba(247, 227, 181, 0.6);
-  border-radius: 1px;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  background: rgba(247, 227, 181, 0.65);
+  border-radius: 2px;
+  transition: background 0.2s, height 0.2s, width 0.2s;
+}
+.timeline__tick.is-active::after {
+  background: var(--gold);
+  width: 6px;
+  height: 14px;
+  box-shadow: 0 0 10px rgba(242, 181, 68, 0.7);
 }
 .timeline__tick span {
   position: absolute;
-  bottom: 18px;
+  bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  font: 15px var(--font-body);
+  font: 500 14px var(--font-body);
   direction: rtl;
-  color: var(--cream);
-  background: rgba(11, 10, 18, 0.9);
-  border: 1px solid rgba(242, 181, 68, 0.35);
-  padding: 3px 8px;
-  border-radius: 6px;
+  color: #fff6e0;
+  background: rgba(11, 10, 18, 0.96);
+  border: 1px solid rgba(242, 181, 68, 0.55);
+  padding: 4px 10px;
+  border-radius: 8px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65);
 }
 .timeline__tick:hover span,
 .timeline__tick:focus-visible span {
   opacity: 1;
 }
 
-/* ===== Subtitles ===== */
+/* Mobile & compact-tablet chapter drawer button + popover */
+.timeline__chapters-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 181, 68, 0.55);
+  background: rgba(11, 10, 18, 0.86);
+  color: var(--cream);
+  font: 500 14px var(--font-body);
+  white-space: nowrap;
+  direction: rtl;
+}
+.timeline__drawer {
+  position: fixed;
+  bottom: 66px;
+  inset-inline: 1rem;
+  max-width: 420px;
+  margin-inline: auto;
+  max-height: 60svh;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.7rem;
+  border-radius: 16px;
+  background: rgba(13, 11, 20, 0.96);
+  border: 1px solid rgba(242, 181, 68, 0.45);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+  direction: rtl;
+  z-index: calc(var(--z-ui) + 5);
+}
+.timeline__chapter-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--cream);
+  text-align: start;
+}
+.timeline__chapter-item.is-active {
+  border-color: var(--gold);
+  background: rgba(242, 181, 68, 0.16);
+}
+.timeline__chapter-num {
+  font: 600 13px var(--font-mono);
+  color: var(--gold);
+}
+
+/* ===== Subtitles (always clears both letterbox and timeline bar!) ===== */
 .subtitles {
   position: fixed;
   inset-inline: 0;
-  bottom: calc(var(--letterbox) + 3.2rem);
+  bottom: calc(max(var(--letterbox), 64px) + 0.85rem);
   z-index: var(--z-ui);
   display: flex;
   justify-content: center;
   pointer-events: none;
   padding: 0 1rem;
+  transition: opacity 0.25s, bottom 0.35s var(--ease-film);
+}
+.subtitles.is-suppressed {
+  opacity: 0;
+}
+/* In Scene 05 (VR), keep subtitles comfortably above the Cardboard/Gyro action buttons */
+body[data-scene="05"] .subtitles {
+  bottom: calc(max(var(--letterbox), 64px) + 4.4rem);
 }
 .subtitles__line {
-  max-width: min(900px, 92vw);
-  font: 500 clamp(20px, 2vw, 28px) / 1.6 var(--font-body);
+  max-width: min(860px, 92vw);
+  font: 500 clamp(17px, 1.9vw, 26px) / 1.55 var(--font-body);
   color: var(--cream);
-  background: rgba(0, 0, 0, 0.62);
-  padding: 0.35rem 0.9rem;
-  border-radius: 6px;
+  background: rgba(6, 5, 11, 0.78);
+  border: 1px solid rgba(247, 227, 181, 0.14);
+  padding: 0.35rem 0.95rem;
+  border-radius: 8px;
   text-align: center;
   opacity: 0;
   transform: translateY(6px);
@@ -252,21 +327,21 @@ body.is-rewinding #app {
   padding: 0 1.5rem;
 }
 
-/* ===== Controls ===== */
+/* ===== Controls (44x44 WCAG touch targets) ===== */
 .controls {
   position: fixed;
-  top: calc(var(--letterbox) + 1rem);
-  inset-inline-start: 1rem;
+  top: calc(var(--letterbox) + 0.85rem);
+  inset-inline-start: 0.85rem;
   z-index: var(--z-ui);
   display: flex;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 .ctrl {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  border: 1px solid rgba(247, 227, 181, 0.3);
-  background: rgba(11, 10, 18, 0.55);
+  border: 1px solid rgba(247, 227, 181, 0.32);
+  background: rgba(11, 10, 18, 0.68);
   backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
@@ -278,8 +353,8 @@ body.is-rewinding #app {
   border-color: var(--gold);
 }
 .ctrl svg {
-  width: 18px;
-  height: 18px;
+  width: 19px;
+  height: 19px;
   stroke: var(--cream);
   fill: none;
   stroke-width: 1.8;
@@ -287,8 +362,64 @@ body.is-rewinding #app {
   stroke-linejoin: round;
 }
 .ctrl[aria-pressed="true"] {
-  background: rgba(242, 181, 68, 0.2);
+  background: rgba(242, 181, 68, 0.22);
   border-color: var(--gold);
+}
+
+/* ===== Sticker Collector Toast ===== */
+.sticker-toast {
+  position: fixed;
+  top: calc(var(--letterbox) + 0.9rem);
+  left: 50%;
+  transform: translate(-50%, -18px);
+  z-index: calc(var(--z-ui) + 4);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 1.05rem;
+  border-radius: 999px;
+  background: rgba(17, 14, 26, 0.92);
+  border: 1px solid rgba(242, 181, 68, 0.65);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  color: var(--cream);
+  font: 500 15px var(--font-body);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s var(--ease-film), transform 0.4s var(--ease-film);
+}
+.sticker-toast.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.sticker-toast__star {
+  color: var(--gold);
+  font-size: 16px;
+}
+.sticker-toast em {
+  font-style: normal;
+  font-size: 13px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(242, 181, 68, 0.2);
+  color: var(--gold-soft);
+}
+
+/* Subtle cinema hold pulse when pauseScroll is holding a freeze beat */
+body.is-hold::after {
+  content: "";
+  position: fixed;
+  bottom: 0;
+  inset-inline: 0;
+  height: 3px;
+  z-index: calc(var(--z-ui) + 6);
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  animation: hold-pulse 1.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes hold-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.9; }
 }
 
 /* ===== Ripples (sound you can see) ===== */
@@ -306,15 +437,15 @@ body.is-rewinding #app {
 /* ===== Corner clock ===== */
 .clock {
   position: fixed;
-  top: calc(var(--letterbox) + 1.1rem);
-  left: 1.3rem;
+  top: calc(var(--letterbox) + 1rem);
+  left: 1rem;
   z-index: var(--z-ui);
-  font: 500 19px var(--font-mono);
+  font: 500 18px var(--font-mono);
   letter-spacing: 0.08em;
   color: var(--cream);
   direction: ltr;
-  background: rgba(0, 0, 0, 0.45);
-  padding: 4px 10px;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 5px 10px;
   border-radius: 6px;
   opacity: 0;
   transition: opacity 0.5s;
@@ -376,14 +507,14 @@ body.reduced .vhs {
 /* ===== Scene navigation (beside the timeline) ===== */
 .scene-nav {
   display: flex;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 .scene-nav__btn {
   width: 44px;
   height: 44px;
   border-radius: 50%;
   border: 1px solid rgba(247, 227, 181, 0.35);
-  background: rgba(11, 10, 18, 0.7);
+  background: rgba(11, 10, 18, 0.78);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -411,12 +542,25 @@ body.reduced .vhs {
 .scene-nav__btn.is-next {
   border-color: rgba(242, 181, 68, 0.6);
 }
-@media (max-width: 720px) {
-  .scene-nav__btn {
-    width: 46px;
-    height: 46px;
-  }
+@media (max-width: 860px) {
   .timeline {
-    gap: 0.6rem;
+    padding: 0 0.75rem 0.65rem;
+    gap: 0.55rem;
+  }
+  .timeline__time {
+    font-size: 13px;
+    min-width: auto;
+  }
+  /* Hide crowded 11-dot ticks on phones/portrait tablets; show clean Chapters drawer button instead */
+  .timeline__tick {
+    display: none;
+  }
+  .timeline__chapters-btn {
+    display: inline-flex;
+  }
+  .sticker-toast {
+    top: calc(var(--letterbox) + 4.1rem);
+    font-size: 14px;
+    padding: 0.4rem 0.85rem;
   }
 }

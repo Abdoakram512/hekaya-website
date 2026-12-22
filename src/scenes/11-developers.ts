@@ -7,6 +7,7 @@ import { letterbox, grain } from '../core/film-ui';
 import { narrate, paced, stopNarration } from '../core/subtitles';
 import { affiliation, developers } from '../content/credits';
 import { state } from '../core/state';
+import { stopCreditsMusic } from './09-credits';
 
 /**
  * Scene 11 — the developers, just before the story ends (after the team, before the post-credits). The house goes dark, the narrator names them, and a spotlight
@@ -50,7 +51,7 @@ export function developersScene(): Scene {
     chapter: true,
     build(s) {
       stage = s;
-      stage.classList.add('dv');
+      stage.classList.add('devs');
       const tel = developers.phone.replace(/^0/, '+20');
       stage.innerHTML = `
         <div class="dv-floor" aria-hidden="true"></div>
@@ -80,7 +81,6 @@ export function developersScene(): Scene {
         </div>`;
       people = [...stage.querySelectorAll<HTMLElement>('.dv-person')];
       people.forEach((el, i) => {
-        // names and roles via textContent only
         el.querySelector('strong')!.textContent = developers.people[i].name;
         el.querySelector('figcaption span')!.textContent = developers.people[i].role;
         el.querySelector('img')!.alt = developers.people[i].name;
@@ -95,7 +95,6 @@ export function developersScene(): Scene {
       letterbox.close(1);
       grain.set(0.06);
       if (!room) room = play(ASSETS.audio.scene.auditorium, null, { channel: 'ambience', loop: true, volume: 0.25 });
-      // visitor name inserted with textContent only
       stage.querySelector('.dv-thanks')!.textContent = state.visitorName
         ? `وشكر خاص لـ ${state.visitorName}، لأنه شاف الحكاية للآخر.`
         : 'وشكر خاص ليك، لأنك شفت الحكاية للآخر.';
@@ -104,6 +103,7 @@ export function developersScene(): Scene {
       room?.stop(900);
       room = null;
       clearTimers();
+      if (dir > 0) stopCreditsMusic(1100);
       if (dir < 0) {
         stopNarration();
         narrated = false;
@@ -111,42 +111,39 @@ export function developersScene(): Scene {
       }
     },
     update(p) {
-      gsap.set(title, { opacity: range(p, 0.02, 0.08) * (1 - range(p, 0.86, 0.94) * 0.4), y: (1 - range(p, 0.02, 0.08)) * 14 });
-      // the narrator names them; each spotlight comes on as she says the name
       if (p > 0.03 && !narrated && !isPassing()) {
         narrated = true;
         void narrate(ASSETS.audio.narration.n10, ASSETS.subtitles.n10, paced(['ورا الشاشة…', 'مطوّرين المشروع.', 'أكرم… وأبو القاسم.'], 0.1));
-        timers.push(window.setTimeout(() => light(0), 2900), window.setTimeout(() => light(1), 4300));
+        timers.push(window.setTimeout(() => light(0), 2600), window.setTimeout(() => light(1), 4000));
       }
-      // scrolling on (or no sound): the lights follow the scroll too
-      if (p >= 0.3) light(0);
-      if (p >= 0.45) light(1);
+      if (p >= 0.28) light(0);
+      if (p >= 0.42) light(1);
       if (p < 0.03) {
         clearTimers();
         narrated = false;
         people.forEach((_, i) => dark(i));
       }
-      // the ending: the stage dims, then the closing line, the thanks and «النهاية»
+      // Smoothly dim the stage portraits right down to 0.10 before the closing dedication card appears (zero text collision!)
       const e = range(p, 0.72, 0.8);
-      stage.style.setProperty('--dv-dim', String(1 - e * 0.82));
+      stage.style.setProperty('--dv-dim', String(1 - e * 0.9));
+      gsap.set(title, { opacity: range(p, 0.02, 0.08) * (1 - e), y: (1 - range(p, 0.02, 0.08)) * 14 });
       gsap.set(endCard, { opacity: e, y: (1 - e) * 18 });
-      gsap.set(title, { opacity: range(p, 0.02, 0.08) * (1 - e) });
-      gsap.set(theEnd, { opacity: range(p, 0.86, 0.92) });
-      if (p >= 0.88 && !applauded && !isPassing()) {
+      gsap.set(theEnd, { opacity: range(p, 0.85, 0.91) });
+      if (p >= 0.87 && !applauded && !isPassing()) {
         applauded = true;
-        play(ASSETS.audio.scene.applause, null, { volume: 0.5 });
+        play(ASSETS.audio.scene.applause, null, { volume: 0.48 });
       }
-      if (p < 0.84) applauded = false;
+      if (p < 0.83) applauded = false;
       clearTimeout(idle);
       idleHint.style.opacity = '0';
-      if (p > 0.95) idle = window.setTimeout(() => (idleHint.style.opacity = '0.7'), 3000);
-      const c = range(p, 0.5, 0.58) * (1 - e);
+      if (p > 0.93) idle = window.setTimeout(() => (idleHint.style.opacity = '0.75'), 2200);
+      const c = range(p, 0.46, 0.54) * (1 - e);
       gsap.set(contact, { opacity: c, y: (1 - c) * 16, pointerEvents: c > 0.5 ? 'auto' : 'none' });
-      if (p >= 0.5 && contact.dataset.cued !== '1' && !isPassing()) {
+      if (p >= 0.46 && contact.dataset.cued !== '1' && !isPassing()) {
         contact.dataset.cued = '1';
         play(ASSETS.audio.scene.presentNext, 'chime', { volume: 0.4 });
       }
-      if (p < 0.45) contact.dataset.cued = '';
+      if (p < 0.42) contact.dataset.cued = '';
     },
   };
 }

@@ -124,8 +124,21 @@ export function initVhs(): void {
 }
 
 // ---------------------------------------------------------------- timeline bar
-const RUNTIME = 190; // 03:10
-let tl: { root: HTMLElement; fill: HTMLElement; head: HTMLElement; time: HTMLElement; track: HTMLElement };
+import { TOTAL_RUNTIME } from './autoplay';
+import { onStateChange, onStickerAdded } from './state';
+import { play } from './audio';
+import { ASSETS } from './assets';
+
+const RUNTIME = TOTAL_RUNTIME;
+let tl: {
+  root: HTMLElement;
+  fill: HTMLElement;
+  head: HTMLElement;
+  time: HTMLElement;
+  track: HTMLElement;
+  drawerBtn: HTMLButtonElement;
+  drawer: HTMLElement;
+};
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function initTimeline(): void {
@@ -136,7 +149,9 @@ export function initTimeline(): void {
     <div class="timeline__track" role="navigation" aria-label="فصول الفيلم">
       <div class="timeline__fill"></div>
       <div class="timeline__head"></div>
-    </div>`;
+    </div>
+    <button type="button" class="timeline__chapters-btn" aria-expanded="false" aria-label="قائمة الفصول">الفصول ☰</button>
+    <div class="timeline__drawer" hidden role="dialog" aria-label="فصول الفيلم"></div>`;
   document.body.appendChild(root);
   tl = {
     root,
@@ -144,7 +159,35 @@ export function initTimeline(): void {
     head: root.querySelector('.timeline__head')!,
     time: root.querySelector('.timeline__time')!,
     track: root.querySelector('.timeline__track')!,
+    drawerBtn: root.querySelector('.timeline__chapters-btn')!,
+    drawer: root.querySelector('.timeline__drawer')!,
   };
+  const toggleDrawer = (open?: boolean) => {
+    const next = open ?? tl.drawer.hidden;
+    tl.drawer.hidden = !next;
+    tl.drawerBtn.setAttribute('aria-expanded', String(next));
+  };
+  tl.drawerBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleDrawer();
+  });
+  window.addEventListener('pointerdown', (e) => {
+    if (!tl.drawer.hidden && !(e.target as HTMLElement).closest('.timeline__drawer, .timeline__chapters-btn')) {
+      toggleDrawer(false);
+    }
+  });
+  // Keep active chapter pill & tick synced to real currentScene
+  onStateChange(() => {
+    const cur = state.currentScene;
+    tl.track.querySelectorAll<HTMLElement>('.timeline__tick').forEach((b) => {
+      const active = b.dataset.scene === cur;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-current', active ? 'step' : 'false');
+    });
+    tl.drawer.querySelectorAll<HTMLElement>('.timeline__chapter-item').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.scene === cur);
+    });
+  });
 }
 export const timeline = {
   show(on: boolean) {
@@ -158,9 +201,11 @@ export const timeline = {
   },
   ticks(chapters: { id: string; title: string; at: number }[]) {
     tl.track.querySelectorAll('.timeline__tick').forEach((t) => t.remove());
-    chapters.forEach((c) => {
+    tl.drawer.innerHTML = '';
+    chapters.forEach((c, idx) => {
       const b = document.createElement('button');
       b.className = 'timeline__tick';
+      b.dataset.scene = c.id;
       b.style.left = `${c.at * 100}%`;
       b.setAttribute('aria-label', c.title);
       const label = document.createElement('span');
@@ -168,6 +213,18 @@ export const timeline = {
       b.appendChild(label);
       b.addEventListener('click', () => scrollToScene(c.id));
       tl.track.appendChild(b);
+
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'timeline__chapter-item';
+      item.dataset.scene = c.id;
+      item.innerHTML = `<span class="timeline__chapter-num">${String(idx + 1).padStart(2, '0')}</span><b>${c.title}</b>`;
+      item.addEventListener('click', () => {
+        tl.drawer.hidden = true;
+        tl.drawerBtn.setAttribute('aria-expanded', 'false');
+        scrollToScene(c.id);
+      });
+      tl.drawer.appendChild(item);
     });
   },
 };
@@ -214,6 +271,36 @@ export function initControls(): void {
   sync();
   wrap.append(sound, motion);
   document.body.appendChild(wrap);
+}
+
+// ---------------------------------------------------------------- sticker collector toast
+const STICKER_TOAST_NAMES: Record<string, string> = {
+  'vr-adam': 'آدم بيلوّن',
+  'vr-schedule': 'الجدول البصري',
+  'vr-teacher': 'المعلمة والباب',
+  'session-recorded': 'جلسة مسجّلة',
+  'visual-alert': 'التنبيه البصري',
+  'sign-1': 'إشارة: ساعدني',
+  'sign-2': 'إشارة: مش فاهم',
+  'sign-3': 'إشارة: عايز ألعب',
+};
+const toArNum = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
+
+export function initStickerToast(): void {
+  const toast = document.createElement('div');
+  toast.className = 'sticker-toast';
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+  document.body.appendChild(toast);
+  let hideTimer = 0;
+  onStickerAdded((id, count) => {
+    const label = STICKER_TOAST_NAMES[id] ?? id;
+    toast.innerHTML = `<span class="sticker-toast__star" aria-hidden="true">✦</span><span>ملصق جديد: <b>${label}</b></span><em>${toArNum(count)} / ٨</em>`;
+    toast.classList.add('is-on');
+    play(ASSETS.audio.scene.stickerWood, 'chime', { volume: 0.65 });
+    clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(() => toast.classList.remove('is-on'), 3200);
+  });
 }
 
 // ---------------------------------------------------------------- ripples: sound you can see

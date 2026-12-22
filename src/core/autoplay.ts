@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { getLenis } from './lenis';
 import { caption, isNarrating } from './subtitles';
 
@@ -10,21 +11,22 @@ import { caption, isNarrating } from './subtitles';
  */
 
 /** seconds each scene takes when the film plays itself (story pace) */
-const PACE: Record<string, number> = {
-  '01': 36,
-  '02': 9,
-  '03': 32,
-  '04': 19,
-  '05': 28,
-  '06': 36,
-  '07': 28,
-  '08': 28,
-  '08b': 18,
-  '09': 30,
-  '10': 11,
-  '11': 22,
+export const PACE: Record<string, number> = {
+  '01': 32,
+  '02': 8,
+  '03': 28,
+  '04': 16,
+  '05': 26,
+  '06': 32,
+  '07': 25,
+  '08': 26,
+  '08b': 14,
+  '09': 22,
+  '11': 18,
+  '10': 10,
 };
-const DEFAULT_PACE = 24;
+export const TOTAL_RUNTIME = Object.values(PACE).reduce((a, b) => a + b, 0);
+const DEFAULT_PACE = 22;
 /** a visitor who scrolled gets the wheel back; the film resumes after they rest this long */
 const RESUME_AFTER_MS = 9000;
 
@@ -34,7 +36,23 @@ let lastInput = 0;
 let pos = -1;
 let ease = 1;
 let holdUntil = 0;
-/** let another motion (a scene jump) finish before the film carries on by itself */
+
+/** Cached scene metrics — updated only on resize / ScrollTrigger refresh (zero per-frame layout reflows). */
+let cachedScenes: { id: string; top: number; height: number }[] = [];
+let cachedMax = 1;
+let cachedVh = innerHeight;
+
+export function refreshAutoPlayMetrics(): void {
+  cachedVh = innerHeight;
+  cachedScenes = [...document.querySelectorAll<HTMLElement>('[id^="scene-"]')].map((el) => ({
+    id: el.id.slice(6),
+    top: el.offsetTop,
+    height: el.offsetHeight,
+  }));
+  cachedMax = Math.max(1, document.documentElement.scrollHeight - cachedVh);
+}
+
+/** let another motion (a scene jump or interactive button) finish before the film carries on by itself */
 export function holdAutoPlay(ms: number): void {
   holdUntil = performance.now() + ms;
   pos = -1;
@@ -47,11 +65,11 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>';
 
 function sceneAt(y: number): { id: string; top: number; height: number } | null {
   const mid = y + 2;
-  for (const el of document.querySelectorAll<HTMLElement>('[id^="scene-"]')) {
-    const top = el.offsetTop;
-    if (mid >= top && mid < top + el.offsetHeight) return { id: el.id.slice(6), top, height: el.offsetHeight };
+  for (let i = 0; i < cachedScenes.length; i++) {
+    const s = cachedScenes[i];
+    if (mid >= s.top && mid < s.top + s.height) return s;
   }
-  return null;
+  return cachedScenes[cachedScenes.length - 1] ?? null;
 }
 
 function sync() {
@@ -92,6 +110,10 @@ export function initAutoPlay(start = false): void {
   wrap?.prepend(btn);
   sync();
 
+  refreshAutoPlayMetrics();
+  window.addEventListener('resize', refreshAutoPlayMetrics);
+  ScrollTrigger.addEventListener('refresh', refreshAutoPlayMetrics);
+
   window.addEventListener('wheel', userTookOver, { passive: true });
   window.addEventListener('pointerdown', (e) => {
     const t = e.target as HTMLElement;
@@ -104,30 +126,27 @@ export function initAutoPlay(start = false): void {
 
   gsap.ticker.add((_t, deltaMs) => {
     const lenis = getLenis();
-    const resting = performance.now() - lastInput > RESUME_AFTER_MS;
-    const run = wanted && resting && performance.now() > holdUntil && !lenis.isStopped && !document.hidden;
+    const now = performance.now();
+    const resting = now - lastInput > RESUME_AFTER_MS;
+    const run = wanted && resting && now > holdUntil && !lenis.isStopped && !document.hidden;
     if (run !== playing) {
       playing = run;
       listeners.forEach((fn) => fn(run));
     }
     if (!run) return;
-    // someone else moved the page (a chapter jump, a gate): carry on from there
     const y = pos < 0 || Math.abs(lenis.scroll - pos) > 4 ? lenis.scroll : pos;
     const s = sceneAt(y);
-    const room = s ? Math.max(1, s.height - innerHeight) : innerHeight;
-    // while the narrator speaks the film slows right down, so no beat runs ahead of her words
-    // the change of pace is eased, never a jolt
-    const target = isNarrating() ? 0.5 : 1;
+    const room = s ? Math.max(1, s.height - cachedVh) : cachedVh;
+    // while the narrator speaks the film slows gently, so no beat runs ahead of her words
+    const target = isNarrating() ? 0.55 : 1;
     ease += (target - ease) * Math.min(1, deltaMs / 600);
     const speed = (room / (s ? PACE[s.id] ?? DEFAULT_PACE : DEFAULT_PACE)) * ease;
-    const max = document.documentElement.scrollHeight - innerHeight;
-    // never leave a scene in the middle of the narrator's sentence: wait for her at its last frame
+    // never leave a scene in the middle of the narrator's sentence: wait cleanly at its last frame
     const atEnd = s ? (y - s.top) / room >= 0.985 : false;
     const step = atEnd && isNarrating() ? 0 : (speed * Math.min(deltaMs, 100)) / 1000;
-    pos = Math.min(max, y + step);
+    pos = Math.min(cachedMax, y + step);
     lenis.scrollTo(pos, { immediate: true, force: true });
-    void y;
-    if (pos >= max - 1) setAutoPlay(false);
+    if (pos >= cachedMax - 1) setAutoPlay(false);
   });
 
   if (start) setAutoPlay(true);
