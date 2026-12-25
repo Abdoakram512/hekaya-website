@@ -24,7 +24,7 @@
 }
 .io-view {
   position: relative;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9; /* the clip's own shape: nothing is cut off */
   border-radius: 22px;
   overflow: hidden;
   background: #000;
@@ -272,35 +272,9 @@
 }
 
 /* ===== 07 Resolution ===== */
-.rs-light.is-gold {
-  background: radial-gradient(circle at 50% 30%, rgba(255, 214, 120, 0.55), transparent 60%);
-  animation: none;
-}
-.co-mariam {
-  position: absolute;
-}
-.rs-notice {
-  position: absolute;
-  left: 77%;
-  top: 44%;
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: var(--gold);
-  color: var(--ink);
-  font: 700 49px/1 var(--font-title);
-  box-shadow: 0 0 0 6px rgba(242, 181, 68, 0.35);
-  opacity: 0;
-}
 .rs-yard {
   opacity: 0;
-}
-.rs-ring {
-  width: 120px;
-  height: 120px;
-  margin: -60px 0 0 -60px;
+  z-index: 7;
 }
 .rs-callback {
   position: absolute;
@@ -870,7 +844,7 @@
   color: var(--gold-soft);
 }
 .cr-crest i {
-  font: 400 14px var(--font-ruqaa);
+  font: 500 14px var(--font-title);
   color: var(--mute);
 }
 .cr-block.has-video .cr-crest,
@@ -953,7 +927,7 @@
 }
 .pc-line {
   margin: 0;
-  font: 500 clamp(24px, 2.8vw, 36px) var(--font-ruqaa);
+  font: 500 clamp(24px, 2.8vw, 36px) var(--font-title);
   color: var(--cream-dim);
 }
 .pc-mark {
@@ -987,7 +961,8 @@
   background: rgba(242, 181, 68, 0.14);
 }
 .pc-contact b {
-  font: 600 18px var(--font-mono);
+  font: 600 18px var(--font-body);
+  font-variant-numeric: tabular-nums;
   color: var(--gold);
 }
 .pc-toast {
@@ -1110,7 +1085,8 @@
   font-size: clamp(15px, 1.3vw, 18px);
 }
 .dv-contact a {
-  font: 600 clamp(19px, 1.8vw, 24px) var(--font-mono);
+  font: 600 clamp(19px, 1.8vw, 24px) var(--font-body);
+  font-variant-numeric: tabular-nums;
   color: var(--gold);
   text-decoration: none;
   letter-spacing: 0.04em;
@@ -1137,7 +1113,7 @@
   margin: 0;
 }
 .dv-heart {
-  font: 500 clamp(22px, 2.7vw, 38px) / 1.6 var(--font-ruqaa);
+  font: 500 clamp(22px, 2.7vw, 38px) / 1.6 var(--font-title);
   color: var(--gold-soft);
   max-width: 860px;
 }
@@ -1276,6 +1252,63 @@
   .pc-shot {
     inset: calc(var(--letterbox) + 4.2rem) 5vw calc(max(var(--letterbox), 64px) + 2.5rem);
   }
+}
+
+/* A phone on its side: the clip and the specialist's tablet next to each other, both whole */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .io-grid {
+    grid-template-columns: minmax(0, 1.5fr) 20px minmax(0, 1fr);
+    grid-template-rows: none;
+    padding: 2.6rem 3vw 3.4rem;
+    gap: 0.5rem;
+  }
+  .io-half {
+    gap: 0.35rem;
+  }
+  .io-label {
+    font-size: 16px;
+  }
+  .io-view {
+    border-radius: 14px;
+    width: min(100%, (100svh - 8.2rem) * 16 / 9);
+  }
+  .io-signal {
+    transform: none;
+  }
+  .tablet {
+    zoom: 0.68;
+  }
+  .qz {
+    padding: 2.9rem 1rem 3.4rem;
+  }
+  .qz-box {
+    gap: 0.5rem;
+    padding: 0.7rem 1rem;
+  }
+  .qz-opts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .qz-opt {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+  .qz-opt video,
+  .qz-img {
+    width: 100%;
+    height: min(27svh, 120px);
+  }
+}
+
+/* Phones and tablets: the last shot is seen whole too */
+.is-whole .pc-shot {
+  inset: auto;
+  left: var(--fx);
+  top: var(--fy);
+  width: var(--fw);
+  height: var(--fh);
+  border-radius: 0;
+  border-inline: 0;
 }
 
 @media (max-width: 720px) {

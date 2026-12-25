@@ -18,10 +18,7 @@
   --ui-purple: #534ab7;
   --ui-purple-soft: #eeedfe;
 
-  --font-title: "Reem Kufi", "IBM Plex Sans Arabic", sans-serif;
-  --font-ruqaa: "Aref Ruqaa", serif;
-  --font-body: "IBM Plex Sans Arabic", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  /* --font-title and --font-body live in fonts.css: the film has two typefaces only */
 
   --ease-film: cubic-bezier(0.22, 1, 0.36, 1);
   --letterbox: 0px;

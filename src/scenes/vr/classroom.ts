@@ -1,3 +1,4 @@
+import { fontsReady } from '../../core/fonts';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { url } from '../../core/assets';
@@ -50,8 +51,7 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
     draw(c.getContext('2d')!);
     t.needsUpdate = true;
   };
-  paint();
-  void document.fonts.ready.then(paint);
+  void fontsReady.then(paint);
   return t;
 }
 
@@ -215,7 +215,7 @@ export function buildClassroom(renderer: THREE.WebGLRenderer, scene: THREE.Scene
           g.fillStyle = `rgba(255,255,255,${Math.random() * 0.035})`;
           g.fillRect(Math.random() * 1480, Math.random() * 610, 40 + Math.random() * 120, 2);
         }
-        ar(g, 'الحصة الثالثة', 740, 190, '700 110px "Aref Ruqaa"', '#eef6f0');
+        ar(g, 'الحصة الثالثة', 740, 190, '700 110px "Reem Kufi"', '#eef6f0');
         ar(g, 'نرسم حيوان من المكعبات', 740, 360, '500 76px "IBM Plex Sans Arabic"', '#d7ebdf');
         g.strokeStyle = '#f2b544';
         g.lineWidth = 6;
@@ -329,7 +329,7 @@ export function buildClassroom(renderer: THREE.WebGLRenderer, scene: THREE.Scene
       emissiveMap: canvasTex(300, 110, (g) => {
         g.fillStyle = '#1d9e75';
         g.fillRect(0, 0, 300, 110);
-        ar(g, 'خروج', 150, 58, '700 64px "IBM Plex Sans Arabic"', '#ffffff');
+        ar(g, 'خروج', 150, 58, '600 64px "IBM Plex Sans Arabic"', '#ffffff');
       }),
       color: 0x1d9e75,
     }),

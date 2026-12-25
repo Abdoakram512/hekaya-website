@@ -1,0 +1,87 @@
+/* The film's two typefaces, and nothing else: Reem Kufi for titles, IBM Plex Sans Arabic for everything read.
+   Self-hosted. `block`: a letter is never shown in a system font first and swapped later
+   (core/fonts.ts keeps the page dark until both have arrived). */
+@font-face {
+  font-family: 'Reem Kufi';
+  font-weight: 500;
+  font-display: block;
+  src: url('@fontsource/reem-kufi/files/reem-kufi-arabic-500-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: 'Reem Kufi';
+  font-weight: 500;
+  font-display: block;
+  src: url('@fontsource/reem-kufi/files/reem-kufi-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-200B, U+200F, U+2012-206F, U+2212;
+}
+@font-face {
+  font-family: 'Reem Kufi';
+  font-weight: 700;
+  font-display: block;
+  src: url('@fontsource/reem-kufi/files/reem-kufi-arabic-700-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: 'Reem Kufi';
+  font-weight: 700;
+  font-display: block;
+  src: url('@fontsource/reem-kufi/files/reem-kufi-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-200B, U+200F, U+2012-206F, U+2212;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 400;
+  font-display: block;
+  src: url('@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 400;
+  font-display: block;
+  src: url('@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-200B, U+200F, U+2012-206F, U+2212;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 500;
+  font-display: block;
+  src: url('@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-500-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 500;
+  font-display: block;
+  src: url('@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-200B, U+200F, U+2012-206F, U+2212;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 600;
+  font-display: block;
+  src: url('@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-600-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-weight: 600;
+  font-display: block;
+  src: url('@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-200B, U+200F, U+2012-206F, U+2212;
+}
+:root {
+  --font-title: 'Reem Kufi';
+  --font-body: 'IBM Plex Sans Arabic';
+}
+/* Reem Kufi stacks a letter on the ح that follows it (تحت، يحتوي، الحل), which reads like another letter at a
+   glance. Side by side is easier for everyone. (`font:` resets this on each element, hence !important.) */
+*,
+::before,
+::after {
+  font-feature-settings: 'rclt' 0 !important;
+}
+html:not(.fonts-in) body {
+  visibility: hidden;
+}

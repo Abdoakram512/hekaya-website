@@ -1,11 +1,12 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { getLenis } from './lenis';
-import { caption, isNarrating } from './subtitles';
+import { caption } from './subtitles';
+import { voicePace } from './voice';
 
 /**
- * The film plays itself: the page scrolls at each scene's story pace, so the narration,
- * the clips and their sound move together without the visitor having to scroll.
+ * The film plays itself: the page scrolls at each scene's story pace, and while the narrator speaks it
+ * takes its speed from her, so every picture arrives with the word that belongs to it.
  * Scrolling, swiping or using the keyboard hands control to the visitor; the film carries on
  * by itself after they rest, or straight away with the play button.
  */
@@ -34,7 +35,9 @@ let playing = false;
 let wanted = false;
 let lastInput = 0;
 let pos = -1;
-let ease = 1;
+let speed = 0;
+/** seconds a cut between two scenes takes when the film plays itself */
+const CUT_SECONDS = 1.9;
 let holdUntil = 0;
 
 /** Cached scene metrics — updated only on resize / ScrollTrigger refresh (zero per-frame layout reflows). */
@@ -133,17 +136,28 @@ export function initAutoPlay(start = false): void {
       playing = run;
       listeners.forEach((fn) => fn(run));
     }
-    if (!run) return;
+    if (!run) {
+      speed = 0;
+      return;
+    }
     const y = pos < 0 || Math.abs(lenis.scroll - pos) > 4 ? lenis.scroll : pos;
     const s = sceneAt(y);
     const room = s ? Math.max(1, s.height - cachedVh) : cachedVh;
-    // while the narrator speaks the film slows gently, so no beat runs ahead of her words
-    const target = isNarrating() ? 0.55 : 1;
-    ease += (target - ease) * Math.min(1, deltaMs / 600);
-    const speed = (room / (s ? PACE[s.id] ?? DEFAULT_PACE : DEFAULT_PACE)) * ease;
-    // never leave a scene in the middle of the narrator's sentence: wait cleanly at its last frame
-    const atEnd = s ? (y - s.top) / room >= 0.985 : false;
-    const step = atEnd && isNarrating() ? 0 : (speed * Math.min(deltaMs, 100)) / 1000;
+    const natural = room / (s ? PACE[s.id] ?? DEFAULT_PACE : DEFAULT_PACE);
+    const at = s ? (y - s.top) / room : 0;
+    const her = voicePace();
+    let target = natural;
+    if (at >= 1) target = cachedVh / CUT_SECONDS;
+    else if (s && her?.scene === s.id) {
+      // arrive at the next line's moment exactly when this one ends
+      const needed = Math.max(0, (her.to - at) * room) / her.left;
+      target = needed <= natural * 1.35 ? needed : natural;
+    }
+    const dt = Math.min(deltaMs, 100) / 1000;
+    speed += (target - speed) * Math.min(1, dt * 5);
+    let step = speed * dt;
+    // never slip past the moment she is still speaking about
+    if (s && her?.scene === s.id && at < her.to) step = Math.min(step, Math.max(0, (her.to - at) * room));
     pos = Math.min(cachedMax, y + step);
     lenis.scrollTo(pos, { immediate: true, force: true });
     if (pos >= cachedMax - 1) setAutoPlay(false);

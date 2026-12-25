@@ -1,4 +1,5 @@
 import { ASSETS, url } from './assets';
+import { fontsReady } from './fonts';
 import { tier } from './quality';
 
 /**
@@ -7,17 +8,15 @@ import { tier } from './quality';
  * Fetched once (the browser cache then serves them to the film), with real byte progress.
  */
 function criticalPaths(): string[] {
-  const drill = ASSETS.coldOpen.drillVideo;
+  const cut = (p: string) => (tier === 0 ? p : p.replace(/\.mp4$/, '-720.mp4'));
   return [
-    ASSETS.coldOpen.classroomBg,
-    ASSETS.coldOpen.kidsLayer,
-    ASSETS.coldOpen.mariamLayer,
-    ASSETS.coldOpen.classroomEmpty,
-    ASSETS.coldOpen.mariamEmpty,
-    tier === 0 ? drill : drill.replace(/\.mp4$/, '-720.mp4'),
-    ASSETS.coldOpen.drillTrack,
+    ASSETS.coldOpen.openStill,
+    cut(ASSETS.coldOpen.openVideo),
+    cut(ASSETS.coldOpen.drillVideo),
+    ASSETS.coldOpen.aloneStill,
     ASSETS.audio.narration.n01,
-    ASSETS.subtitles.n01,
+    ASSETS.audio.narration.n01b,
+    ASSETS.audio.scene.drill,
     ASSETS.audio.scene.alarmReal,
     ASSETS.audio.scene.impact,
     ASSETS.audio.scene.digit,
@@ -62,7 +61,7 @@ export function preloadCritical(onProgress: (k: number) => void, capMs = 14000):
 
   const all = Promise.all([
     ...files.map(one),
-    document.fonts.ready.then(() => {
+    fontsReady.then(() => {
       fontsDone = true;
       report();
     }),

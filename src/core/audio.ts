@@ -1,15 +1,19 @@
-import { Howl, Howler } from 'howler';
-import { exists, url } from './assets';
+import { url } from './assets';
+import { isMobile } from './quality';
 import { state } from './state';
 import { isPassing } from './scroll';
 
 /**
- * Audio engine.
- * - Real files (ElevenLabs / Freesound) are played with Howler when present in /public/assets.
- * - When a file is missing, a small Web Audio synth plays a stand-in so the film still "works".
- * - silence() is the signature moment: every channel fades to zero in 150ms.
+ * Audio engine. One AudioContext, one clock, one path to the speakers:
+ *
+ *   effects · ambience · music · clip sound ─► world (ducks under the narrator) ─► ear ─┐
+ *   narrator ──────────────────────────────────────────────────────────────────────────┴─► limiter ─► out
+ *
+ * - `ear` is Mariam's hearing: muffle(1) closes it, and the whole world is heard the way she hears it.
+ * - Every file is decoded ahead of time (see `sounds` on each scene), so a sound starts on its own frame.
+ * - A missing file never breaks the film: a small synth plays a stand-in.
  */
-export type Channel = 'narration' | 'sfx' | 'ambience' | 'music';
+export type Channel = 'sfx' | 'ambience' | 'music';
 export type SynthId =
   | 'tick'
   | 'leaderTick'
@@ -26,93 +30,232 @@ export type SynthId =
 export interface Handle {
   stop(fadeMs?: number): void;
   setVolume(v: number, fadeMs?: number): void;
-  readonly channel: Channel;
   baseVolume: number;
 }
 
-let ctx: AudioContext | null = null;
-let master: GainNode | null = null;
-let silenced = false;
+const channelVol: Record<Channel, number> = { sfx: 0.8, ambience: 0.55, music: 0.6 };
 const active = new Set<Handle>();
-const channelVol: Record<Channel, number> = { narration: 1, sfx: 0.8, ambience: 0.55, music: 0.6 };
 
-function ensureCtx(): AudioContext {
-  if (!ctx) {
-    const AC = window.AudioContext || (window as any).webkitAudioContext;
-    ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = state.soundOn ? 1 : 0;
-    master.connect(ctx.destination);
-  }
-  return ctx;
+let ctx: AudioContext | null = null;
+let world: GainNode; // everything in the story's world
+let ear: BiquadFilterNode;
+let earGain: GainNode;
+let free: GainNode; // skips the ear: sounds that only exist inside Mariam's silence
+let voice: GainNode; // the narrator
+let out: GainNode;
+
+/** Moves a parameter to `v` in about `ms`, from wherever it is now (no clicks, safe to call every frame). */
+export function glide(p: AudioParam, v: number, ms: number): void {
+  const now = ensureCtx().currentTime;
+  p.cancelScheduledValues(now);
+  p.setTargetAtTime(v, now, Math.max(0.004, ms / 4000));
 }
 
-/** Must be called from a user gesture (the start button). */
-/** true when the browser is actually letting the page play sound */
-export const audioRunning = (): boolean => ensureCtx().state === 'running' && (!Howler.ctx || Howler.ctx.state === 'running');
+export function ensureCtx(): AudioContext {
+  if (ctx) return ctx;
+  // iPhone: play like a film, not like a ringtone (the silent switch must not mute the story)
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (session) {
+    try {
+      session.type = 'playback';
+    } catch {
+      /* older iOS */
+    }
+  }
+  const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const c = (ctx = new AC({ latencyHint: 'interactive' }));
+  const gain = (v = 1) => {
+    const g = c.createGain();
+    g.gain.value = v;
+    return g;
+  };
+  world = gain();
+  ear = c.createBiquadFilter();
+  ear.type = 'lowpass';
+  ear.frequency.value = EAR_OPEN;
+  ear.Q.value = 0.4;
+  earGain = gain();
+  free = gain();
+  voice = gain();
+  out = gain(state.soundOn ? 0.9 : 0);
+  const limiter = c.createDynamicsCompressor();
+  limiter.threshold.value = -4;
+  limiter.knee.value = 3;
+  limiter.ratio.value = 14;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.16;
+  world.connect(ear).connect(earGain).connect(out);
+  free.connect(out);
+  voice.connect(out);
+  out.connect(limiter).connect(c.destination);
+  c.addEventListener('statechange', () => {
+    if (c.state === 'running') wasUnlocked = true;
+  });
+  document.addEventListener('visibilitychange', () => {
+    // the film holds its breath in a hidden tab, and carries on from the same word
+    if (document.hidden) void c.suspend();
+    else if (wasUnlocked) void c.resume().catch(() => undefined);
+  });
+  // calls, headphones and other apps can interrupt the sound: any touch brings it back
+  const revive = () => {
+    if (c.state !== 'running' && !document.hidden) void c.resume().catch(() => undefined);
+  };
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown'] as const) window.addEventListener(ev, revive, { passive: true });
+  return c;
+}
+let wasUnlocked = false;
 
+/** true when the browser is actually letting the page play sound */
+export const audioRunning = (): boolean => ensureCtx().state === 'running';
+
+/** Call from a user gesture (the start button). */
 export async function unlock(): Promise<void> {
   const c = ensureCtx();
-  if (c.state !== 'running') {
-    // resume() can hang until a tap when autoplay is blocked: don't wait for it forever
-    await Promise.race([c.resume(), new Promise((r) => setTimeout(r, 300))]);
-  }
-  if (Howler.ctx && Howler.ctx.state !== 'running') void Howler.ctx.resume();
-  // Howler unlocks itself on the same gesture.
-  Howler.autoUnlock = true;
+  // resume() can hang until a tap when autoplay is blocked: don't wait for it forever
+  if (c.state !== 'running') await Promise.race([c.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 300))]);
 }
 
-let mutedNow = !state.soundOn;
-let duckLevel = 1;
-let howlerDuck: GainNode | null = null;
+/** Seconds between a sound leaving the page and reaching the listener (large on Bluetooth headphones). */
+export const soundDelay = (): number => {
+  const c = ensureCtx();
+  return Math.min(0.4, Math.max(0, c.outputLatency || c.baseLatency || 0));
+};
 
 export function setMuted(muted: boolean): void {
-  mutedNow = muted;
-  Howler.mute(muted);
-  if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : duckLevel, ctx.currentTime, 0.05);
+  ensureCtx();
+  glide(out.gain, muted ? 0 : 0.9, 120);
 }
 
-/**
- * Ducking: while the narrator speaks, ambience, effects and music sit lower (about -7 dB)
- * so nothing competes with the voice; they come back up in the pauses after she finishes.
- * The narrator plays outside this bus (HTML5 audio), so she is never ducked herself.
- */
-function duckBus(): GainNode | null {
-  if (howlerDuck) return howlerDuck;
-  const hc = Howler.ctx as AudioContext | undefined;
-  const mg = (Howler as unknown as { masterGain?: GainNode }).masterGain;
-  if (!hc || !mg) return null;
-  howlerDuck = hc.createGain();
-  mg.disconnect();
-  mg.connect(howlerDuck);
-  howlerDuck.connect(hc.destination);
-  return howlerDuck;
-}
+/** While the narrator speaks the world sits about 7 dB lower; it comes back up in her pauses. */
 export function duck(on: boolean): void {
-  duckLevel = on ? 0.45 : 1;
-  const bus = duckBus();
-  if (bus) bus.gain.setTargetAtTime(duckLevel, bus.context.currentTime, on ? 0.12 : 0.45);
-  if (master && ctx && !mutedNow) master.gain.setTargetAtTime(duckLevel, ctx.currentTime, on ? 0.12 : 0.45);
+  ensureCtx();
+  glide(world.gain, on ? 0.45 : 1, on ? 260 : 900);
 }
 
-export const isSilenced = (): boolean => silenced;
-// the narrator is never silenced: the film's silences are for the world, she speaks over them
-export const narrationVolume = (): number => channelVol.narration;
-
-/** Fade ALL channels to 0 — the film's silence. */
-export function silence(ms = 150): void {
-  silenced = true;
-  active.forEach((h) => h.channel !== 'narration' && h.setVolume(0, ms));
+const EAR_OPEN = 20000;
+const EAR_CLOSED = 230;
+let hearingFrom = 0;
+let hearingTo = 0;
+let hearingAt = 0;
+let hearingMs = 1;
+/**
+ * How the world sounds: 0 = as we hear it, 1 = as Mariam does (only a deep, distant murmur is left).
+ * The picture follows the same value through `deafness()`.
+ */
+export function muffle(k: number, ms = 300): void {
+  if (k === hearingTo) return;
+  hearingFrom = deafness();
+  hearingTo = k;
+  hearingAt = performance.now();
+  hearingMs = Math.max(1, ms);
+  ensureCtx();
+  glide(ear.frequency, EAR_OPEN * Math.pow(EAR_CLOSED / EAR_OPEN, k), ms);
+  glide(earGain.gain, 1 - 0.62 * k, ms);
 }
-
-/** Bring sound back after a silence. */
-export function restore(ms = 600): void {
-  silenced = false;
-  active.forEach((h) => h.setVolume(h.baseVolume, ms));
-}
+export const deafness = (): number => {
+  const t = Math.min(1, (performance.now() - hearingAt) / hearingMs);
+  return hearingFrom + (hearingTo - hearingFrom) * (t * t * (3 - 2 * t));
+};
 
 export function stopAll(fadeMs = 300): void {
-  active.forEach((h) => h.stop(fadeMs));
+  [...active].forEach((h) => h.stop(fadeMs));
+}
+
+// ---------------------------------------------------------------- files
+
+interface Entry {
+  promise: Promise<AudioBuffer | null>;
+  buffer: AudioBuffer | null;
+  used: number;
+}
+const files = new Map<string, Entry>();
+/** decoded sound is big: keep about this many seconds of it, and drop what was heard longest ago */
+const KEEP_SECONDS = isMobile ? 210 : 420;
+
+function trim(): void {
+  let total = 0;
+  for (const e of files.values()) total += e.buffer?.duration ?? 0;
+  if (total <= KEEP_SECONDS) return;
+  const old = [...files.entries()].filter(([, e]) => e.buffer).sort((a, b) => a[1].used - b[1].used);
+  for (const [path, e] of old) {
+    if (total <= KEEP_SECONDS * 0.8 || performance.now() - e.used < 45_000) break;
+    total -= e.buffer!.duration;
+    files.delete(path);
+  }
+}
+
+function load(path: string): Entry {
+  let e = files.get(path);
+  if (!e) {
+    const entry: Entry = { buffer: null, used: performance.now(), promise: Promise.resolve(null) };
+    entry.promise = (async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const res = await fetch(url(path));
+          if (res.status === 404 || (res.headers.get('content-type') || '').includes('text/html')) return null;
+          if (res.ok) {
+            entry.buffer = await ensureCtx().decodeAudioData(await res.arrayBuffer());
+            trim();
+            return entry.buffer;
+          }
+        } catch {
+          /* a dropped connection: try again */
+        }
+        await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+      }
+      files.delete(path); // not found this time: the next call may try again
+      return null;
+    })();
+    files.set(path, entry);
+    e = entry;
+  }
+  e.used = performance.now();
+  return e;
+}
+export const getSound = (path: string): Promise<AudioBuffer | null> => load(path).promise;
+
+/** Download and decode sounds ahead of time, a few at a time, so each fires on its own frame. */
+export function warmSounds(paths: readonly string[]): void {
+  const queue = [...new Set(paths)].filter((p) => !files.get(p)?.buffer);
+  const next = (): void => {
+    const p = queue.shift();
+    if (p) void getSound(p).then(next);
+  };
+  for (let i = 0; i < 4; i++) next();
+}
+
+/** One playing buffer: starts at `at` seconds, fades in without a click, and can be faded out at any time. */
+export interface Take {
+  readonly startedAt: number;
+  stop(ms?: number): void;
+  gain: AudioParam;
+}
+export function startBuffer(buffer: AudioBuffer, bus: 'voice' | 'world' | 'free', at: number, volume: number, loop = false, onEnd?: () => void): Take {
+  const c = ensureCtx();
+  const g = c.createGain();
+  g.gain.value = at > 0.02 ? 0 : volume;
+  g.connect(bus === 'voice' ? voice : bus === 'free' ? free : world);
+  const s = c.createBufferSource();
+  s.buffer = buffer;
+  s.loop = loop;
+  s.connect(g);
+  let over = false;
+  s.onended = () => {
+    over = true;
+    g.disconnect();
+    onEnd?.();
+  };
+  s.start(0, loop ? at % buffer.duration : Math.min(Math.max(0, at), buffer.duration));
+  if (at > 0.02) glide(g.gain, volume, 24);
+  return {
+    startedAt: c.currentTime,
+    gain: g.gain,
+    stop(ms = 60) {
+      if (over) return;
+      glide(g.gain, 0, ms);
+      s.stop(c.currentTime + ms / 1000 + 0.02);
+    },
+  };
 }
 
 // ---------------------------------------------------------------- playback
@@ -121,140 +264,86 @@ interface PlayOpts {
   channel?: Channel;
   volume?: number;
   loop?: boolean;
-  /** play even during silence (used for nothing by default) */
-  ignoreSilence?: boolean;
+  /** heard clearly even while the world is muffled (sounds of the silence itself) */
+  clear?: boolean;
 }
 
-/**
- * Plays a file if it exists, otherwise the synth stand-in.
- * Returns a handle immediately; the file check runs in the background.
- */
+/** Plays a file (or its synth stand-in when the file is missing). Returns a handle immediately. */
 export function play(path: string | null, synth: SynthId | null, opts: PlayOpts = {}): Handle {
   const channel = opts.channel ?? 'sfx';
-  if (isPassing()) return { channel, baseVolume: 0, stop() {}, setVolume() {} };
+  if (isPassing()) return { baseVolume: 0, stop() {}, setVolume() {} };
   const base = (opts.volume ?? 1) * channelVol[channel];
-  const startVol = silenced && !opts.ignoreSilence ? 0 : base;
-
-  let inner: Handle | null = null;
+  const loop = !!opts.loop;
+  const bus = opts.clear ? 'free' : 'world';
+  const asked = performance.now();
+  let vol = base;
+  let take: Take | null = null;
+  let drawn: Handle | null = null;
   let stopped = false;
-  const proxy: Handle = {
-    channel,
+
+  const done = () => active.delete(handle);
+  const handle: Handle = {
     baseVolume: base,
     stop(fadeMs = 200) {
       stopped = true;
-      active.delete(proxy);
-      inner?.stop(softFade(fadeMs));
+      done();
+      const ms = leavingDir ? Math.max(fadeMs, 1400) : fadeMs; // a scene that is leaving lets its sound breathe out
+      take?.stop(ms);
+      drawn?.stop(ms);
     },
     setVolume(v, fadeMs = 200) {
-      inner?.setVolume(v, fadeMs);
+      if (Math.abs(v - vol) < 0.004) return;
+      vol = v;
+      if (take) glide(take.gain, v, fadeMs);
+      drawn?.setVolume(v, fadeMs);
     },
   };
-  active.add(proxy);
+  active.add(handle);
 
-  const start = async () => {
-    const hasFile = path ? await exists(path) : false;
+  const begin = (buffer: AudioBuffer | null) => {
     if (stopped) return;
-    if (hasFile && path) inner = playFile(path, startVol, !!opts.loop, () => active.delete(proxy));
-    else if (synth) inner = playSynth(synth, startVol, !!opts.loop, () => active.delete(proxy));
-    else active.delete(proxy);
+    if (!buffer) {
+      if (synth) drawn = playSynth(synth, vol, loop, opts.clear ? free : world, done);
+      else done();
+      return;
+    }
+    // a sound that had to download joins the picture where it should be by now, never late
+    const late = (performance.now() - asked) / 1000;
+    if (!loop && late > 0.2 && late > buffer.duration - 0.2) return done();
+    take = startBuffer(buffer, bus, !loop && late > 0.2 ? late : 0, vol, loop, loop ? undefined : done);
   };
-  void start();
-  return proxy;
+  const ready = path ? load(path) : null;
+  if (!ready || ready.buffer) begin(ready?.buffer ?? null);
+  else void ready.promise.then(begin);
+  return handle;
 }
 
-// Every effect is decoded once and kept, so it fires on the exact frame it belongs to
-// (a fresh download at the moment of the cut made sounds arrive late).
-const howls = new Map<string, Howl>();
-function getHowl(path: string): Howl {
-  let h = howls.get(path);
-  if (!h) {
-    h = new Howl({ src: [url(path)], html5: false, preload: true });
-    howls.set(path, h);
+/**
+ * A looping sound that belongs to a stretch of the scene. It is asked about its state on every update, so it is
+ * right however the viewer got there: scrolling down, scrolling back, or jumping in from the chapters.
+ */
+export class Bed {
+  private h: Handle | null = null;
+  constructor(private readonly make: () => Handle) {}
+  set(on: boolean, fadeMs = 400): void {
+    if (on && !isPassing()) this.h ??= this.make();
+    else if (this.h) {
+      this.h.stop(fadeMs);
+      this.h = null;
+    }
   }
-  return h;
+  volume(v: number, ms = 0): void {
+    this.h?.setVolume(v, ms);
+  }
 }
-/** Download and decode effects ahead of time, a few at a time, without competing with the page. */
-export function warmSounds(paths: string[]): void {
-  const queue = [...new Set(paths)];
-  const next = () => {
-    const p = queue.shift();
-    if (!p) return;
-    void exists(p).then((ok) => {
-      if (ok) {
-        const h = getHowl(p);
-        if (h.state() === 'loaded') next();
-        else {
-          h.once('load', next);
-          h.once('loaderror', next);
-        }
-      } else next();
-    });
-  };
-  for (let i = 0; i < 3; i++) next();
-}
+export const bed = (path: string, synth: SynthId | null, opts: PlayOpts = {}): Bed =>
+  new Bed(() => play(path, synth, { channel: 'ambience', loop: true, ...opts }));
 
 let leavingDir = 0;
 /** set by the scene manager while a scene is leaving: its sounds fade out gently instead of cutting */
 export const setLeaving = (dir: number): void => {
   leavingDir = dir;
 };
-export const isLeavingForward = (): boolean => leavingDir > 0;
-const softFade = (ms: number) => (leavingDir ? Math.max(ms, 1400) : ms);
-
-function playFile(path: string, vol: number, loop: boolean, onEnd: () => void): Handle {
-  const howl = getHowl(path);
-  const id = howl.play();
-  howl.volume(vol, id);
-  howl.loop(loop, id);
-  howl.once(
-    'end',
-    () => {
-      if (!loop) onEnd();
-    },
-    id,
-  );
-  return {
-    channel: 'sfx',
-    baseVolume: vol,
-    stop(fadeMs = 200) {
-      howl.fade(howl.volume(id) as number, 0, fadeMs, id);
-      setTimeout(() => howl.stop(id), fadeMs + 50);
-    },
-    setVolume(v, fadeMs = 200) {
-      if (fadeMs <= 0) howl.volume(v, id);
-      else howl.fade(howl.volume(id) as number, v, fadeMs, id);
-    },
-  };
-}
-
-/** For narration: returns the Howl so subtitles can sync to seek(). */
-export async function playNarration(path: string): Promise<Howl | null> {
-  if (!(await exists(path))) return null;
-  const vol = channelVol.narration;
-  // HTML5 audio: the narrator bypasses the duck bus that lowers everything else under her voice
-  const howl = new Howl({ src: [url(path)], volume: vol, html5: true });
-  howl.play();
-  duck(true);
-  howl.on('pause', () => duck(false));
-  howl.on('play', () => duck(true));
-  const h: Handle = {
-    channel: 'narration',
-    baseVolume: channelVol.narration,
-    stop: (ms = 200) => {
-      howl.fade(howl.volume() as number, 0, ms);
-      setTimeout(() => howl.unload(), ms + 50);
-      active.delete(h);
-      duck(false);
-    },
-    setVolume: (v, ms = 200) => howl.fade(howl.volume() as number, v, ms),
-  };
-  active.add(h);
-  howl.once('end', () => {
-    active.delete(h);
-    duck(false);
-  });
-  return howl;
-}
 
 // ---------------------------------------------------------------- synth stand-ins
 
@@ -272,11 +361,11 @@ function noiseBuffer(c: AudioContext, seconds: number, type: 'white' | 'brown' =
   return buf;
 }
 
-function playSynth(id: SynthId, vol: number, loop: boolean, onEnd: () => void): Handle {
+function playSynth(id: SynthId, vol: number, loop: boolean, bus: AudioNode, onEnd: () => void): Handle {
   const c = ensureCtx();
   const out = c.createGain();
   out.gain.value = vol;
-  out.connect(master!);
+  out.connect(bus);
   const t = c.currentTime;
   const nodes: AudioScheduledSourceNode[] = [];
   let timer: number | undefined;
@@ -472,241 +561,96 @@ function playSynth(id: SynthId, vol: number, loop: boolean, onEnd: () => void): 
     }
   }
 
-  const longest = nodes.length ? 3 : 0;
-  if (!loop && longest) timer = window.setTimeout(onEnd, 6500);
+  if (!loop) timer = window.setTimeout(onEnd, 6500);
 
   return {
-    channel: 'sfx',
     baseVolume: vol,
     stop(fadeMs = 200) {
-      const now = c.currentTime;
-      out.gain.cancelScheduledValues(now);
-      out.gain.setValueAtTime(out.gain.value, now);
-      out.gain.linearRampToValueAtTime(0, now + fadeMs / 1000);
-      setTimeout(
-        () => {
-          nodes.forEach((n) => {
-            try {
-              n.stop();
-            } catch {
-              /* already stopped */
-            }
-          });
-          out.disconnect();
-        },
-        fadeMs + 60,
-      );
-      if (timer) clearTimeout(timer);
+      glide(out.gain, 0, fadeMs);
+      setTimeout(() => {
+        for (const n of nodes) {
+          try {
+            n.stop();
+          } catch {
+            /* already stopped */
+          }
+        }
+        out.disconnect();
+      }, fadeMs + 60);
+      clearTimeout(timer);
       onEnd();
     },
-    setVolume(v, fadeMs = 200) {
-      const now = c.currentTime;
-      out.gain.cancelScheduledValues(now);
-      out.gain.setValueAtTime(out.gain.value, now);
-      out.gain.linearRampToValueAtTime(v, now + fadeMs / 1000);
-    },
+    setVolume: (v, fadeMs = 200) => glide(out.gain, v, fadeMs),
   };
 }
 
-// ---------------------------------------------------------------- scroll-driven sound
+// ---------------------------------------------------------------- picture-locked sound
 
 /**
- * Sound follows the scroll: every scroll, wheel or touch marks activity.
- * Narration and scrubbed scene sounds only run while the reader is moving through the film.
+ * The sound of one film clip. It follows the picture's own clock: it can be asked to start before the
+ * file has arrived (it joins in at the right point), and `keepWith` pulls it back if the two ever part.
  */
-let lastScrollAt = -1e9;
-const markScroll = () => {
-  lastScrollAt = performance.now();
-};
-if (typeof window !== 'undefined') {
-  for (const ev of ['scroll', 'wheel', 'touchmove'] as const) window.addEventListener(ev, markScroll, { passive: true });
-  window.addEventListener('keydown', (e) => {
-    if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'End', 'Home'].includes(e.key)) markScroll();
-  });
-}
-export const scrollIdleMs = (): number => performance.now() - lastScrollAt;
-
-const buffers = new Map<string, Promise<AudioBuffer | null>>();
-function loadBuffer(path: string): Promise<AudioBuffer | null> {
-  let b = buffers.get(path);
-  if (!b) {
-    b = (async () => {
-      if (!(await exists(path))) return null;
-      const data = await fetch(url(path)).then((r) => r.arrayBuffer());
-      return await ensureCtx().decodeAudioData(data);
-    })().catch(() => null);
-    buffers.set(path, b);
-  }
-  return b;
-}
-
-/** Warm the decode cache for a scene's sounds. */
-export const preloadSound = (path: string): void => void loadBuffer(path);
-
-export interface ScrubOpts {
-  volume?: number;
-  channel?: Channel;
-  /** ms of no scrolling before the sound fades out */
-  idleMs?: number;
-  /** how far (seconds) the playhead may drift from the scroll before it re-seeks */
-  slack?: number;
-}
-
-/**
- * A sound tied to a scroll range, like the scrubbed video it belongs to.
- * update(pos) maps scroll progress (0–1) to a point in the sound; it plays at normal speed
- * while the reader scrolls, re-seeks if the scroll jumps, and fades out when scrolling stops.
- */
-export class ScrubSound {
-  private buf: AudioBuffer | null = null;
-  private loading = false;
-  private src: AudioBufferSourceNode | null = null;
-  private gain: GainNode | null = null;
-  private startedAt = 0;
+export class ClipSound {
+  private take: Take | null = null;
   private offset = 0;
-  private on = false;
-  private played = false;
-  private rate = 1;
-  private watch = 0;
-  private readonly path: string;
-  private readonly base: number;
-  private readonly slack: number;
-  private readonly handle: Handle;
+  private wanted: (() => number) | null = null;
+  private lastFix = 0;
+  private readonly volume: number;
 
-  constructor(path: string, opts: ScrubOpts = {}) {
-    this.path = path;
-    const channel = opts.channel ?? 'sfx';
-    this.base = (opts.volume ?? 1) * channelVol[channel];
-    this.slack = opts.slack ?? 0.45;
-    this.handle = {
-      channel,
-      baseVolume: this.base,
-      stop: (ms) => this.stop(ms),
-      setVolume: (v, ms = 200) => this.ramp(v, ms),
-    };
+  constructor(
+    readonly path: string,
+    volume = 1,
+  ) {
+    this.volume = volume * channelVol.sfx;
   }
 
-  /** Warm this clip's audio buffer when its scene is approaching. */
   warm(): void {
-    if (this.buf || this.loading) return;
-    this.loading = true;
-    void loadBuffer(this.path).then((b) => {
-      this.buf = b;
+    void getSound(this.path);
+  }
+
+  /** Follow `clock` (the picture's time in seconds) from now on. */
+  start(clock: () => number): void {
+    this.wanted = clock;
+    const pos = this.position();
+    if (pos >= 0 && Math.abs(pos - clock()) < 0.45) return; // already with the picture
+    const e = load(this.path);
+    if (e.buffer) this.begin(e.buffer);
+    else void e.promise.then((b) => b && this.wanted === clock && this.begin(b));
+  }
+
+  private begin(buffer: AudioBuffer): void {
+    this.take?.stop(40);
+    this.take = null;
+    if (!this.wanted) return;
+    // at the top of a shot the sound is always heard from its very first instant, even if the picture
+    // is already a few frames in (the picture waits for it)
+    const now = this.wanted();
+    const at = now < 0.4 ? 0 : now + soundDelay();
+    if (at >= buffer.duration - 0.03) return;
+    this.offset = at;
+    this.lastFix = performance.now();
+    const t = startBuffer(buffer, 'world', at, this.volume, false, () => {
+      if (this.take === t) this.take = null;
     });
+    this.take = t;
   }
 
-  private ramp(v: number, ms: number): void {
-    if (!this.gain || !ctx) return;
-    const now = ctx.currentTime;
-    this.gain.gain.cancelScheduledValues(now);
-    this.gain.gain.setValueAtTime(this.gain.gain.value, now);
-    this.gain.gain.linearRampToValueAtTime(v, now + ms / 1000);
+  /** What the listener is hearing now, in seconds into the sound (-1 when silent). */
+  position(): number {
+    return this.take ? Math.max(0, this.offset + (ensureCtx().currentTime - this.take.startedAt) - soundDelay()) : -1;
   }
 
-  private head(): number {
-    return this.src && ctx ? this.offset + (ctx.currentTime - this.startedAt) * this.rate : this.offset;
-  }
-
-  private start(at: number): void {
-    if (!this.buf) return;
-    const c = ensureCtx();
-    this.halt(60);
-    const g = c.createGain();
-    g.gain.value = 0;
-    g.connect(master!);
-    const s = c.createBufferSource();
-    s.buffer = this.buf;
-    s.connect(g);
-    const t = Math.min(Math.max(0, at), this.buf.duration - 0.05);
-    s.playbackRate.value = this.rate;
-    s.start(0, t);
-    s.onended = () => {
-      if (this.src === s) this.src = null;
-    };
-    this.src = s;
-    this.gain = g;
-    this.offset = t;
-    this.startedAt = c.currentTime;
-    this.ramp(silenced ? 0 : this.base, 120);
-    active.add(this.handle);
-    if (!this.watch) this.watch = window.setInterval(() => this.idleCheck(), 250);
-  }
-
-  private halt(ms: number): void {
-    const s = this.src;
-    const g = this.gain;
-    if (s && g && ctx) {
-      const now = ctx.currentTime;
-      g.gain.cancelScheduledValues(now);
-      g.gain.setValueAtTime(g.gain.value, now);
-      g.gain.linearRampToValueAtTime(0, now + ms / 1000);
-      setTimeout(() => {
-        try {
-          s.stop();
-        } catch {
-          /* already stopped */
-        }
-        g.disconnect();
-      }, ms + 40);
-    }
-    this.offset = this.head();
-    this.src = null;
-    this.gain = null;
-  }
-
-  private idleCheck(): void {
-    if (!this.on && !this.src) {
-      clearInterval(this.watch);
-      this.watch = 0;
-    }
-  }
-
-  /** pos: 0–1 through the sound; on: whether the scene is inside this sound's range */
-  update(pos: number, on = true): void {
-    this.on = on && !isPassing();
-    if (!this.on) {
-      if (this.src) this.halt(250);
-      this.played = false;
-      active.delete(this.handle);
-      return;
-    }
-    this.warm();
-    if (!this.buf) return;
-    const d = this.buf.duration;
-    const want = pos * d;
-    if (!this.src) {
-      if (!this.played && want < d - 0.1) {
-        this.played = true;
-        this.start(want);
-      }
-      return;
-    }
-    if (Math.abs(this.head() - want) > Math.max(this.slack, 1.2, d * 0.35)) this.start(want);
+  /** Called while the picture runs: starts the sound if it is missing, moves it if it drifted. */
+  keepWith(time: number): void {
+    const buffer = files.get(this.path)?.buffer;
+    if (!this.wanted || !buffer || !audioRunning() || performance.now() - this.lastFix < 600) return;
+    const pos = this.position();
+    if (pos < 0 ? time < buffer.duration - 0.15 : Math.abs(pos - time) > 0.7) this.begin(buffer);
   }
 
   stop(ms = 250): void {
-    this.on = false;
-    this.played = false;
-    this.halt(softFade(ms));
-    active.delete(this.handle);
-    if (this.watch) {
-      clearInterval(this.watch);
-      this.watch = 0;
-    }
-  }
-
-  setRate(r: number): void {
-    this.rate = r;
-    if (this.src) this.src.playbackRate.value = r;
-  }
-  startAt(sec: number): void {
-    this.warm();
-    if (!this.buf || sec >= this.buf.duration - 0.05) return;
-    this.on = true;
-    this.played = true;
-    this.start(sec);
-  }
-  position(): number {
-    return this.src ? this.head() : -1;
+    this.wanted = null;
+    this.take?.stop(leavingDir ? Math.max(ms, 900) : ms);
+    this.take = null;
   }
 }

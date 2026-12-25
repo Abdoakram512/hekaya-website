@@ -1,12 +1,13 @@
 import { gsap } from 'gsap';
 import { Clip } from '../core/clip';
 import type { Scene } from '../core/scroll';
-import { range } from '../core/scroll';
+import { isPassing, range } from '../core/scroll';
 import { ASSETS, exists, setVideoSrc, url } from '../core/assets';
 import { play, stopAll, type Handle } from '../core/audio';
 import { letterbox, grain } from '../core/film-ui';
 import { signNarrator } from '../core/sign-narrator';
-import { narrate, paced, stopNarration } from '../core/subtitles';
+import { voices } from '../content/narration';
+import { silenceVoices } from '../core/voice';
 import { scrollToScene } from '../core/lenis';
 import { setState } from '../core/state';
 import { credits, developers } from '../content/credits';
@@ -26,7 +27,7 @@ export function endCredits(): Scene {
   let blocks: HTMLElement[] = [];
   let room: Handle | null = null;
   let shown = -2;
-  let narrated = false;
+  let signed = false;
   const revealed = new Set<HTMLElement>();
 
   const reveal = (b: HTMLElement) => {
@@ -78,6 +79,8 @@ export function endCredits(): Scene {
     title: 'التترات',
     vh: 2.6 + credits.students.length * 0.62,
     chapter: true,
+    sounds: [ASSETS.audio.music.credits, ASSETS.audio.scene.auditorium, ASSETS.audio.scene.presentNext, ASSETS.audio.scene.reveal],
+    voice: voices.heroes(),
     build(stage) {
       stage.classList.add('cr');
       stage.innerHTML = `
@@ -115,8 +118,7 @@ export function endCredits(): Scene {
       room?.stop(800);
       room = null;
       shown = -2;
-      stopNarration();
-      narrated = false;
+      signed = false;
       grain.set(0.09);
     },
     update(p) {
@@ -133,9 +135,8 @@ export function endCredits(): Scene {
           if (prev !== -2) play(sup ? ASSETS.audio.scene.reveal : ASSETS.audio.scene.presentNext, 'chime', { volume: sup ? 0.55 : 0.38 });
         }
       }
-      if (p > 0.02 && !narrated) {
-        narrated = true;
-        void narrate(ASSETS.audio.narration.n09, ASSETS.subtitles.n09, paced(['والحكاية دي… ليها أبطال.'], 0.2));
+      if (p > 0.02 && !signed && !isPassing()) {
+        signed = true;
         void signNarrator.play(ASSETS.signs.n09);
       }
       if (p > 0.12 && signNarrator.current() === ASSETS.signs.n09) signNarrator.hide();
@@ -187,6 +188,7 @@ export function postCredits(): Scene {
       });
       stage.querySelector('.pc-again')!.addEventListener('click', () => {
         stopAll(500);
+        silenceVoices();
         setState({ collectedStickers: [] });
         scrollToScene('01');
       });
@@ -212,7 +214,6 @@ export function postCredits(): Scene {
     enter() {
       letterbox.open(2.39);
       stopCreditsMusic(1000);
-      stopNarration();
     },
     leave() {
       signNarrator.hide();

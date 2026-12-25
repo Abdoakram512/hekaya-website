@@ -1,0 +1,374 @@
+/* ===== Scene 00 — the loader (scenes/00-leader.ts, core/dust.ts) =====
+   --wy is the height the word sits on; the wave runs through it, so nothing ever moves it. */
+.leader {
+  --k: 0;
+  --wy: 40svh;
+  --word: clamp(92px, min(17vw, 30svh), 230px);
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-leader);
+  overflow: hidden;
+  background: #000;
+  color: var(--cream);
+}
+.ld-dust {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.1s;
+}
+.is-lit .ld-dust {
+  opacity: 1;
+}
+/* the projector's light, warmer as the word fills */
+.leader::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: var(--wy);
+  width: min(120vw, 1150px);
+  aspect-ratio: 1.7;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, rgba(242, 181, 68, 0.16), rgba(242, 181, 68, 0.05) 45%, transparent);
+  opacity: calc(var(--k) * 0.9);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+.ld-word {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: var(--wy);
+  translate: -50% -50%;
+  margin: 0;
+  padding: 0 0.12em;
+  font: 700 var(--word) / 1.5 var(--font-title);
+  white-space: nowrap;
+  background: linear-gradient(100deg, var(--gold) 42%, #fff6df 50%, var(--gold) 58%) 130% 0 / 280% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+.is-ready .ld-word {
+  opacity: 1;
+  animation: ld-sweep 1.5s 0.1s var(--ease-film) both, ld-sweep 2.6s 6s ease-in-out infinite;
+}
+@keyframes ld-sweep {
+  from {
+    background-position: 130% 0;
+  }
+  60%,
+  to {
+    background-position: -40% 0;
+  }
+}
+/* the ring of light: the same one that carries every sound in the film */
+.ld-ring {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: var(--wy);
+  width: 150vmax;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 88%, rgba(255, 226, 160, 0.5) 97%, transparent);
+  scale: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.is-ready .ld-ring {
+  animation: ld-ring 1.7s cubic-bezier(0.2, 0.6, 0.35, 1);
+}
+@keyframes ld-ring {
+  from {
+    scale: 0.04;
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+    opacity: 0;
+  }
+}
+.ld-below {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  top: calc(var(--wy) + var(--word) * 0.78);
+  display: grid;
+  justify-items: center;
+  gap: clamp(0.9rem, 2.4svh, 1.5rem);
+  padding: 0 1.25rem;
+  text-align: center;
+  transition: opacity 0.3s;
+}
+.ld-line {
+  margin: 0;
+  min-height: 1.6em;
+  font: 500 clamp(23px, 2.5vw, 34px) / 1.6 var(--font-title);
+}
+.ld-pct {
+  margin: 0;
+  display: flex;
+  direction: ltr;
+  font: 500 17px / 1 var(--font-body);
+  color: var(--cream-dim);
+}
+.ld-pct i {
+  font-style: normal;
+  width: 0.72em;
+  text-align: center;
+}
+.ld-gate {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  gap: 0.8rem;
+  justify-content: center;
+  align-items: center;
+}
+.ld-gate[hidden] {
+  display: none;
+}
+.ld-gate input {
+  width: min(290px, 84vw);
+  height: 54px;
+  padding: 0 1.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(247, 227, 181, 0.28);
+  background: rgba(16, 14, 22, 0.82);
+  color: var(--cream);
+  font: 400 17px var(--font-body);
+  text-align: center;
+  transition: border-color 0.2s;
+}
+.ld-gate input::placeholder {
+  color: #a49dbd;
+  opacity: 1;
+}
+.ld-gate input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+.ld-gate .btn-gold {
+  height: 54px;
+  padding: 0 2rem;
+  font-size: 20px;
+  animation: ld-call 2.4s 1s ease-in-out infinite;
+}
+.ld-gate .btn-gold:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 4px;
+}
+@keyframes ld-call {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(242, 181, 68, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(242, 181, 68, 0);
+  }
+}
+.ld-hint {
+  grid-column: 1 / -1;
+  margin: 0.3rem 0 0;
+  font-size: 16px;
+  color: var(--cream-dim);
+}
+.ld-sound {
+  position: absolute;
+  z-index: 3;
+  bottom: max(6svh, 1.2rem);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 46px;
+  padding: 0 1.3rem;
+  border-radius: 999px;
+  border: 1px solid rgba(247, 227, 181, 0.28);
+  background: rgba(11, 10, 18, 0.72);
+  color: var(--cream-dim);
+  font: 500 16px var(--font-body);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.6s,
+    border-color 0.2s,
+    color 0.2s;
+}
+.is-lit .ld-sound {
+  opacity: 1;
+}
+.ld-sound:hover {
+  border-color: var(--gold);
+  color: var(--cream);
+}
+.ld-sound svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.ld-sound svg .w {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  animation: ld-wave 1.6s ease-in-out infinite;
+}
+@keyframes ld-wave {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.is-lit .ld-sound.is-on,
+.ld-sound[hidden] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- ٣ ٢ ١ */
+.leader.is-leaving :is(.ld-below, .ld-sound) {
+  opacity: 0;
+  pointer-events: none;
+}
+.leader.is-leaving .ld-word {
+  opacity: 0;
+  animation: none;
+  transition-duration: 0.3s;
+}
+.leader.is-leaving::before {
+  top: 50%;
+}
+.ld-count {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.ld-count > * {
+  grid-area: 1 / 1;
+}
+.is-counting .ld-count {
+  opacity: 1;
+}
+.ld-count svg {
+  width: 74vmin;
+  height: 74vmin;
+  rotate: -90deg;
+}
+.ld-count circle {
+  fill: none;
+}
+.ld-count__rail {
+  stroke: rgba(247, 227, 181, 0.14);
+  stroke-width: 0.25;
+}
+.ld-count__hand {
+  stroke: var(--gold);
+  stroke-width: 0.6;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.ld-count b {
+  font: 700 42vmin / 1 var(--font-title);
+  color: var(--gold);
+}
+
+/* ---- the flat line */
+.leader.is-silent::before {
+  opacity: 0;
+}
+.ld-warn {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  bottom: calc(50% + 1.8rem);
+  padding: 0 1.5rem;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.6s 0.35s;
+}
+.is-silent .ld-warn {
+  opacity: 1;
+}
+.ld-warn strong {
+  display: block;
+  margin-bottom: 0.4rem;
+  font: 500 20px var(--font-title);
+  color: var(--gold);
+}
+.ld-warn p {
+  margin: 0;
+  font: 500 clamp(22px, 3vw, 34px) / 1.5 var(--font-title);
+}
+
+/* ---- without the grains (no WebGL, or the visitor asked for less motion): the word simply fills with light */
+.no-dust .ld-dust {
+  display: none;
+}
+.no-dust .ld-word {
+  opacity: 1;
+  animation: none;
+}
+.no-dust:not(.is-ready) .ld-word {
+  background: linear-gradient(to left, var(--gold) calc(var(--k) * 100%), rgba(242, 181, 68, 0.16) calc(var(--k) * 100% + 6%));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.no-dust.is-leaving .ld-word {
+  opacity: 0;
+}
+.no-dust.is-silent .ld-warn::after {
+  content: '';
+  position: absolute;
+  bottom: -1.8rem;
+  left: 15%;
+  right: 15%;
+  height: 1px;
+  background: var(--gold);
+}
+body.reduced .leader * {
+  animation: none;
+}
+
+/* ---- phones */
+@media (max-width: 620px) {
+  .leader {
+    --wy: 37svh;
+    --word: clamp(92px, 31vw, 150px);
+  }
+  .ld-gate {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .leader {
+    --wy: 29svh;
+    --word: 32svh;
+  }
+  .ld-below {
+    gap: 0.6rem;
+  }
+  .ld-gate input,
+  .ld-gate .btn-gold {
+    height: 48px;
+  }
+  .ld-hint {
+    margin: 0;
+  }
+}

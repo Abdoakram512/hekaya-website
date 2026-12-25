@@ -39,19 +39,20 @@ export function setLerp(value: number = DEFAULT_LERP): void {
 import { setJumping } from './scroll';
 import { holdAutoPlay } from './autoplay';
 
-/** First visible progress point per scene so chapter jumps never land on a dead black fade-in. */
+/** First visible progress point per scene so chapter jumps never land on a dead black fade-in,
+    and always before the narrator's second line, so she is heard from the start. */
 const ENTRY_OFFSET: Record<string, number> = {
   '01': 0.03,
   '02': 0.14,
   '03': 0.04,
-  '04': 0.12,
+  '04': 0.05,
   '05': 0.1,
   '06': 0.07,
   '07': 0.04,
   '08': 0.09,
   '08b': 0.14,
-  '09': 0.03,
-  '11': 0.08,
+  '09': 0.015,
+  '11': 0.05,
   '10': 0.16,
 };
 

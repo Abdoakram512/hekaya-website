@@ -2,10 +2,11 @@ import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
 import { ASSETS } from '../core/assets';
-import { play, type Handle } from '../core/audio';
+import { bed, play } from '../core/audio';
 import { setView } from '../core/three-stage';
 import { letterbox, ripple } from '../core/film-ui';
-import { caption, narrationBeat, stopNarration } from '../core/subtitles';
+import { caption } from '../core/subtitles';
+import { voices } from '../content/narration';
 import { addSticker } from '../core/state';
 import { holdAutoPlay } from '../core/autoplay';
 import type { VrController, VrHotspot } from './05-inside-vr-3d';
@@ -24,13 +25,7 @@ export function insideVr(): Scene {
   let isActive = false;
   let progress = 0;
   let lastP = 0;
-  let vrBed: Handle | null = null;
-  const inside = narrationBeat(
-    ASSETS.audio.narration.n05,
-    ASSETS.subtitles.n05,
-    ['دلوقتي… إنت جوّه الحكاية.', 'بص حواليك.', 'آدم… مركّز في التلوين.', 'الجدول على الحيطة… بيقولك إيه اللي جاي.', 'والمعلمة… بتشاور على الباب!', 'هنا، كل حاجة… بتتشاف.'],
-    0.04,
-  );
+  const vrBed = bed(ASSETS.audio.scene.vrMuffled, 'roomTone', { volume: 0.02 });
 
   // Look & touch drag state (uses manual clientX/clientY deltas so mobile touch works 100%!)
   let lastInteract = 0;
@@ -169,6 +164,8 @@ export function insideVr(): Scene {
     title: 'جوه الواقع الافتراضي',
     vh: 5,
     chapter: true,
+    sounds: [ASSETS.audio.scene.vrMuffled, ASSETS.audio.scene.whoosh, ASSETS.audio.scene.stickerWood],
+    voice: voices.inside(),
     build(s) {
       stage = s;
       stage.classList.add('vr');
@@ -235,23 +232,15 @@ export function insideVr(): Scene {
       isActive = false;
       stage.classList.remove('is-live', 'is-cardboard');
       disableGyro();
-      vrBed?.stop(400);
-      vrBed = null;
-      stopNarration();
-      inside.reset();
+      vrBed.set(false, 400);
       ctrl?.disableCardboard();
       cbBtn.setAttribute('aria-pressed', 'false');
       cbBtn.textContent = 'وضع النظارة الكرتون';
     },
     update(p) {
-      inside(p);
       const bedVol = range(p, 0.02, 0.12) * (1 - range(p, 0.86, 0.97));
-      if (bedVol > 0 && !vrBed) vrBed = play(ASSETS.audio.scene.vrMuffled, 'roomTone', { channel: 'ambience', loop: true, volume: 0.01 });
-      if (bedVol <= 0 && vrBed) {
-        vrBed.stop(300);
-        vrBed = null;
-      }
-      vrBed?.setVolume(bedVol * 0.9 * 0.55, 0);
+      vrBed.set(bedVol > 0, 300);
+      vrBed.volume(bedVol * 0.9 * 0.55, 60);
       if (lastP < 0.02 && p >= 0.02) play(ASSETS.audio.scene.whoosh, null, { volume: 0.5 });
       progress = p;
       const open = range(p, 0.0, 0.08) * (1 - range(p, 0.9, 0.97));
@@ -259,7 +248,6 @@ export function insideVr(): Scene {
       lensMobile.style.setProperty('--open', `${Math.max(0.01, open) * 100}%`);
       gsap.set(hud, { opacity: range(p, 0.06, 0.1) * (1 - range(p, 0.88, 0.9)) });
       gsap.set(blackout, { opacity: 0 });
-      if (lastP < 0.04 && p >= 0.04) caption('دلوقتي إنت جوه الحكاية.', 2600);
       lastP = p;
     },
   };

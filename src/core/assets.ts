@@ -10,14 +10,12 @@ export const QUIZ_LAYOUT = [
 
 export const ASSETS = {
   coldOpen: {
-    classroomBg: 'img/cold-open/classroom-bg.webp',
-    kidsLayer: 'img/cold-open/kids-layer.webp',
-    mariamLayer: 'img/cold-open/mariam-layer.webp',
-    corridorDark: 'img/cold-open/corridor-dark.webp',
+    /** Mariam at her blocks, the class around her: one real shot, looped */
+    openVideo: 'video/cold-open-mariam.mp4',
+    openStill: 'img/cold-open/opening.webp',
     drillVideo: 'video/cold-open-drill.mp4',
-    drillTrack: 'video/cold-open-drill.track.json',
-    classroomEmpty: 'img/cold-open/classroom-empty.webp',
-    mariamEmpty: 'img/cold-open/mariam-empty.webp',
+    /** the same frame as the opening, after everyone has left */
+    aloneStill: 'img/cold-open/mariam-alone.webp',
   },
   /** Still key frames (Dreamina) shown until / under the generated clips. */
   stills: {
@@ -134,18 +132,6 @@ export const ASSETS = {
       shutterFreeze: 'audio/scenes/shutter-freeze.mp3',
     },
   },
-  subtitles: {
-    n01: 'subtitles/n01.json',
-    n01b: 'subtitles/n01b.json',
-    n05: 'subtitles/n05.json',
-    n07: 'subtitles/n07.json',
-    n08: 'subtitles/n08.json',
-    n03: 'subtitles/n03.json',
-    n04: 'subtitles/n04.json',
-    n06: 'subtitles/n06.json',
-    n09: 'subtitles/n09.json',
-    n10: 'subtitles/n10.json',
-  },
 } as const;
 
 export const url = (path: string): string => `${import.meta.env.BASE_URL}assets/${path}`;
@@ -246,7 +232,7 @@ export async function mediaVideo(path: string, stage: HTMLElement, className: st
   v.muted = true;
   v.playsInline = true;
   // only the opening clip loads straight away; the others start loading when their scene is near
-  v.preload = path === ASSETS.coldOpen.drillVideo ? 'auto' : 'metadata';
+  v.preload = path === ASSETS.coldOpen.drillVideo || path === ASSETS.coldOpen.openVideo ? 'auto' : 'metadata';
   stage.prepend(v);
   return v;
 }

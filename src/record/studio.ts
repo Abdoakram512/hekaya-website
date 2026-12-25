@@ -1,6 +1,5 @@
-import '@fontsource/reem-kufi/700.css';
-import '@fontsource/ibm-plex-sans-arabic/400.css';
-import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '../styles/fonts.css';
+import '../core/fonts';
 import './studio.css';
 import { ASSETS, exists, url } from '../core/assets';
 import { credits } from '../content/credits';

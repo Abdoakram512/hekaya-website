@@ -4,8 +4,10 @@ import type { Scene } from '../core/scroll';
 import { range, isPassing } from '../core/scroll';
 import { ASSETS, mediaVideo, stillOver } from '../core/assets';
 import { signNarrator } from '../core/sign-narrator';
-import { play, ScrubSound } from '../core/audio';
-import { caption, narrate, paced, stopNarration } from '../core/subtitles';
+import { ClipSound, play } from '../core/audio';
+import { icon } from '../core/icons';
+import { caption } from '../core/subtitles';
+import { voices } from '../content/narration';
 import { letterbox, ripple } from '../core/film-ui';
 import { getLenis } from '../core/lenis';
 import { holdAutoPlay } from '../core/autoplay';
@@ -18,7 +20,6 @@ const CARDS = [
   { id: 'call', art: cardCall, text: 'أنادي عليها', correct: false },
   { id: 'repeat', art: cardRepeat, text: 'أكرّر الإشارة', correct: false },
 ];
-const N06 = ['الأخصائي بيحكي، والطفل بيشوف.', 'وبعدين يقلع النظارة… ويختار.', 'وكل خطوة بتتسجّل… عشان كل طفل ليه حكايته.'];
 
 // Scroll beats (fractions of the scene)
 const B = { play: 0.06, pause: 0.25, takeOff: 0.4, choose: 0.46, autoPick: 0.7, putOn: 0.72, solution: 0.76, done: 0.88 };
@@ -32,10 +33,9 @@ export function insideOutside(): Scene {
   let still: HTMLImageElement | null = null;
   let stillSolution: HTMLImageElement | null = null;
   let video: HTMLVideoElement | null = null;
-  const nourSound = new ScrubSound(ASSETS.audio.scene.nour, { volume: 0.9 });
-  const solutionSound = new ScrubSound(ASSETS.audio.scene.nourSolution, { volume: 0.9 });
-  const problemClip = new Clip(() => video, nourSound);
-  const solutionClip = new Clip(() => solutionVideo, solutionSound);
+  const problemClip = new Clip(() => video, new ClipSound(ASSETS.audio.scene.nour, 0.9));
+  // the solution plays to its end even if the scroll is already on the tablet
+  const solutionClip = new Clip(() => solutionVideo, new ClipSound(ASSETS.audio.scene.nourSolution, 0.9), { linger: true });
   let solutionVideo: HTMLVideoElement | null = null;
   let status: HTMLElement;
   let btnPlay: HTMLButtonElement;
@@ -53,7 +53,7 @@ export function insideOutside(): Scene {
   let lastP = 0;
   let chosen: string | null = null;
   let help: Help | null = null;
-  let narrated = false;
+  let signed = false;
 
   /** Scroll to a beat — so pressing a tablet button really drives the film without autoplay fighting back. */
   const goTo = (beat: number) => {
@@ -109,6 +109,12 @@ export function insideOutside(): Scene {
     title: 'جوه وبرّه',
     vh: 6.5,
     chapter: true,
+    sounds: [ASSETS.audio.scene.nour, ASSETS.audio.scene.nourSolution, ASSETS.audio.scene.uiSelect, ASSETS.audio.scene.stickerWood],
+    voice: voices.session(),
+    preload() {
+      problemClip.warm();
+      solutionClip.warm();
+    },
     build(stage, sec) {
       section = sec;
       stage.classList.add('io');
@@ -147,8 +153,8 @@ export function insideOutside(): Scene {
                 <p class="dash-situation">٠١ — ماما مش باصة ليّ</p>
                 <div class="dash-panel dash-panel--control">
                   <div class="dash-buttons">
-                    <button class="dash-btn dash-btn--play">▶ تشغيل المشهد</button>
-                    <button class="dash-btn dash-btn--pause">⏸ إيقاف</button>
+                    <button class="dash-btn dash-btn--play">${icon.play} تشغيل المشهد</button>
+                    <button class="dash-btn dash-btn--pause">${icon.pause} إيقاف</button>
                     <button class="dash-btn dash-btn--ending" disabled>اختيار النهاية</button>
                   </div>
                   <p class="dash-status" aria-live="polite">جاهز</p>
@@ -233,15 +239,12 @@ export function insideOutside(): Scene {
     },
     enter() {
       letterbox.close(0.8);
-      nourSound.warm();
-      solutionSound.warm();
     },
     leave() {
-      nourSound.stop();
-      solutionSound.stop();
-      stopNarration();
+      problemClip.stop();
+      solutionClip.stop();
       signNarrator.hide();
-      narrated = false;
+      signed = false;
     },
     update(p) {
       const crossed = (at: number) => lastP < at && p >= at;
@@ -313,16 +316,10 @@ export function insideOutside(): Scene {
       gsap.set(cardsWrap, { opacity: range(p, B.choose - 0.01, B.choose + 0.02) * (1 - range(p, B.putOn, B.putOn + 0.03)), pointerEvents: offHead ? 'auto' : 'none' });
       gsap.set(question, { y: (1 - range(p, B.choose, B.choose + 0.03)) * 10 });
 
-      // ---- narration at the end
-      if (p >= B.done && !narrated) {
-        narrated = true;
-        void narrate(ASSETS.audio.narration.n06, ASSETS.subtitles.n06, paced(N06, 0.2));
-        void signNarrator.play(ASSETS.signs.n06);
-      }
-      if (p < B.done && narrated) {
-        narrated = false;
-        stopNarration();
-        signNarrator.hide();
+      if (p >= B.done !== signed && !isPassing()) {
+        signed = p >= B.done;
+        if (signed) void signNarrator.play(ASSETS.signs.n06);
+        else signNarrator.hide();
       }
       lastP = p;
     },

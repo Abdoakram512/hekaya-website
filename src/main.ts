@@ -1,25 +1,21 @@
-// Self-hosted Arabic fonts (no external requests, identical on every device)
 import { developersScene } from './scenes/11-developers';
 import { ASSETS } from './core/assets';
 import { warmClips } from './core/clip';
 import { warmSounds } from './core/audio';
 import { initNav } from './core/nav';
 import { initQuality } from './core/quality';
-import '@fontsource/reem-kufi/500.css';
-import '@fontsource/reem-kufi/700.css';
-import '@fontsource/ibm-plex-sans-arabic/300.css';
-import '@fontsource/ibm-plex-sans-arabic/400.css';
-import '@fontsource/ibm-plex-sans-arabic/500.css';
-import '@fontsource/ibm-plex-sans-arabic/600.css';
-import '@fontsource/aref-ruqaa/400.css';
-import '@fontsource/aref-ruqaa/700.css';
+import './styles/fonts.css';
+import './core/fonts';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/film.css';
+import './styles/leader.css';
 import './styles/scenes.css';
 import './styles/scenes2.css';
 
 import { initLenis } from './core/lenis';
+import { initFrame } from './core/frame';
+import { initEar } from './core/ear';
 import { initMotion } from './core/motion';
 import { initClock, initControls, initGrain, initLetterbox, initRipples, initStickerToast, initTimeline, initVhs } from './core/film-ui';
 import { initSubtitles } from './core/subtitles';
@@ -47,12 +43,14 @@ window.scrollTo(0, 0);
 
 initMotion();
 initLenis();
+initFrame();
 initLetterbox();
 initQuality();
 initGrain();
 initVhs();
 initTimeline();
 initSubtitles();
+initEar();
 initSignNarrator();
 initControls();
 initStickerToast();
@@ -101,7 +99,8 @@ setTimeout(() => {
     ASSETS.audio.scene.stickerWood,
   ];
   warmSounds(essentialSfx);
-  if (innerWidth >= 820) warmClips();
+  // every clip is ready before its scene; phones take the light cut, one after another
+  warmClips();
 }, 3200);
 
 // ?skip jumps past the intro overlay (handy while developing).

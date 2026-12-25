@@ -1,66 +1,58 @@
 import { gsap } from 'gsap';
-import { isReduced } from '../core/motion';
 import { Clip } from '../core/clip';
 import type { Scene } from '../core/scroll';
-import { range } from '../core/scroll';
-import { ASSETS, mediaImage, mediaVideo } from '../core/assets';
-import { play, restore, ScrubSound, type Handle } from '../core/audio';
-import { caption, narrationBeat, stopNarration } from '../core/subtitles';
-import { clock, letterbox, ripple } from '../core/film-ui';
+import { isPassing, range } from '../core/scroll';
+import { ASSETS, mediaImage, mediaVideo, url } from '../core/assets';
+import { bed, ClipSound, muffle, play } from '../core/audio';
+import { caption } from '../core/subtitles';
+import { clock, letterbox } from '../core/film-ui';
+import { frame, Glow } from '../core/frame';
+import { lens, type LensShot } from '../core/lens';
 import { signNarrator } from '../core/sign-narrator';
 import { addSticker } from '../core/state';
-import { assemblyYard, classroomBg, kidsLayer, mariamLayer } from './art';
+import { voices } from '../content/narration';
+import { assemblyYard } from './art';
 
 const OLD = 'مريم ما سمعتش الإنذار.';
 const NEW = 'مريم ما سمعتش الإنذار… بس شافته.';
 
-/** Scene 07 — the same 10:42 moment as the cold open, after training. */
+/** `clip` starts just before the narrator says she lifts her eyes: her eyes rise on the word. */
+const B = { alarm: 0.1, clip: 0.226, clipEnd: 0.43, yard: 0.465 };
+const LAMP = [0.3975, 0.119] as const;
+const FACE = [0.632, 0.57] as const;
+
+/** Scene 07 — the same 10:42 moment as the cold open, after training. This time the alarm is a light. */
 export function resolution(): Scene {
   let stage: HTMLElement;
   let card: HTMLElement;
   let world: HTMLElement;
-  let kids: HTMLElement;
-  let mariam: HTMLElement;
-  let light: HTMLElement;
-  let notice: HTMLElement;
-  let alarmRing: HTMLElement;
+  let still: HTMLImageElement;
+  let red: HTMLElement;
   let yard: HTMLElement;
   let callback: HTMLElement;
   let oldLine: HTMLElement;
   let newLine: HTMLElement;
+  let open: HTMLVideoElement | null = null;
   let video: HTMLVideoElement | null = null;
-  let alarm: Handle | null = null;
-  let room: Handle | null = null;
+  let glow: Glow;
   let lastP = 0;
-  const seen = narrationBeat(ASSETS.audio.narration.n07, ASSETS.subtitles.n07, ["الإنذار… رجع تاني.", "المرة دي… مريم رفعت عينها.", "وشافت النور!", "شافت علامة الخروج… ومشيت مع زمايلها لحد نقطة التجمع.", "مريم ما سمعتش الإنذار… بس شافته."], 0.12);
-  const clipSound = new ScrubSound(ASSETS.audio.scene.resolution, { volume: 0.9 });
-  const clip = new Clip(() => video, clipSound);
-  let pushing = false;
-  const unpush = () => {
-    if (!video) return;
-    pushing = false;
-    gsap.killTweensOf(video);
-    gsap.set(video, { scale: 1 });
-  };
-  // where the red light sits in the generated clip (fraction of the frame)
-  const LIGHT = { x: 0.401, y: 0.108 };
+  let alarmAt = 0;
+  const clip = new Clip(() => video, new ClipSound(ASSETS.audio.scene.resolution, 0.9), { follow: 2 });
+  const alarm = bed(ASSETS.audio.scene.alarmReal, 'alarm', { channel: 'sfx', volume: 0.8 });
+  const courtyard = bed(ASSETS.audio.scene.yard, 'roomTone', { volume: 0.7 });
+  const picture = () => (lastP < B.clip ? (open ?? still) : (video ?? still));
 
-  const placeRing = () => {
-    if (video?.videoWidth) {
-      // object-fit: cover — map the light's spot in the frame to the screen
-      const r = video.getBoundingClientRect();
-      const k = Math.max(r.width / video.videoWidth, r.height / video.videoHeight);
-      const w = video.videoWidth * k;
-      const h = video.videoHeight * k;
-      alarmRing.style.left = `${r.left + (r.width - w) / 2 + LIGHT.x * w}px`;
-      alarmRing.style.top = `${r.top + (r.height - h) / 2 + LIGHT.y * h}px`;
-      return;
-    }
-    const g = stage.querySelector('#alarm-light') as SVGGElement | null;
-    const r = g?.getBoundingClientRect();
-    if (!r || !r.width) return;
-    alarmRing.style.left = `${r.left + r.width / 2}px`;
-    alarmRing.style.top = `${r.top + r.height / 2}px`;
+  // the rings that used to break on her silence are light now, and they reach her
+  const light: LensShot = {
+    picture,
+    from: LAMP,
+    girl: FACE,
+    bubble: 0.3,
+    beats: [0],
+    every: 0.95,
+    clock: () => (performance.now() - alarmAt) / 1000,
+    reach: 1,
+    tint: [1, 0.62, 0.3],
   };
 
   return {
@@ -68,18 +60,19 @@ export function resolution(): Scene {
     title: 'بعد التدريب',
     vh: 5.5,
     chapter: true,
+    sounds: [ASSETS.audio.scene.alarmReal, ASSETS.audio.scene.resolution, ASSETS.audio.scene.yard, ASSETS.audio.scene.reveal],
+    voice: voices.resolution(),
     build(s) {
       stage = s;
       stage.classList.add('co', 'rs');
       stage.innerHTML = `
-        <div class="co-world rs-world">
-          <div class="layer co-bg"><img alt="" hidden />${classroomBg}</div>
-          <div class="layer co-kids"><img alt="" hidden />${kidsLayer}</div>
-          <div class="co-red rs-light" aria-hidden="true"></div>
-          <div class="layer co-mariam"><img alt="" hidden />${mariamLayer}<span class="rs-notice">!</span></div>
+        <div class="film-frame">
+          <div class="co-world rs-world">
+            <img class="co-pic co-open-still" alt="" src="${url(ASSETS.coldOpen.openStill)}" />
+            <div class="co-red is-lamp" aria-hidden="true"></div>
+          </div>
+          <div class="layer rs-yard"><img alt="" hidden />${assemblyYard}</div>
         </div>
-        <div class="layer rs-yard"><img alt="" hidden />${assemblyYard}</div>
-        <div class="found-ring rs-ring" aria-hidden="true"></div>
         <div class="rs-callback">
           <p class="rs-old">${OLD}</p>
           <p class="rs-new">${NEW}</p>
@@ -87,116 +80,83 @@ export function resolution(): Scene {
         <div class="pr-card rs-card"><p>الساعة ١٠:٤٢ صباحًا… بعد التدريب</p></div>`;
       card = stage.querySelector('.rs-card')!;
       world = stage.querySelector('.rs-world')!;
-      kids = stage.querySelector('.co-kids')!;
-      mariam = stage.querySelector('.co-mariam')!;
-      light = stage.querySelector('.rs-light')!;
-      notice = stage.querySelector('.rs-notice')!;
-      alarmRing = stage.querySelector('.rs-ring')!;
+      still = stage.querySelector('.co-open-still')!;
+      red = stage.querySelector('.co-red')!;
       yard = stage.querySelector('.rs-yard')!;
       callback = stage.querySelector('.rs-callback')!;
       oldLine = stage.querySelector('.rs-old')!;
       newLine = stage.querySelector('.rs-new')!;
-      void mediaImage(ASSETS.resolution.yard, yard.querySelector('img')!, yard.querySelector('svg'), stage);
-      // same classroom art as the cold open, so the callback reads as the same moment
-      const bgEl = stage.querySelector('.co-bg') as HTMLElement;
-      void mediaImage(ASSETS.coldOpen.classroomBg, bgEl.querySelector('img')!, bgEl.querySelector('svg'), stage);
-      void mediaImage(ASSETS.coldOpen.kidsLayer, kids.querySelector('img')!, kids.querySelector('svg'), stage);
-      void mediaImage(ASSETS.coldOpen.mariamLayer, mariam.querySelector('img')!, mariam.querySelector('svg'), stage);
-      void mediaVideo(ASSETS.resolution.video, world, 'layer co-drill').then((v) => {
-        video = v;
-        // when the clip has played out, the camera keeps creeping in on Mariam as she heads for the door,
-        // so the last frame never looks frozen while the narrator finishes
-        v?.addEventListener('ended', () => {
-          if (!v || isReduced()) return;
-          pushing = true;
-          gsap.to(v, { scale: 1.14, duration: 14, ease: 'sine.out', transformOrigin: '57% 62%' });
-        });
-        // the clip is the whole shot: the same classroom, Mariam at her blocks, the light, the walk to the door
-        if (v) stage.classList.add('rs-clip');
+      red.style.setProperty('--lx', `${LAMP[0] * 100}%`);
+      red.style.setProperty('--ly', `${LAMP[1] * 100}%`);
+      const yardImg = yard.querySelector('img')!;
+      glow = new Glow(stage, () => (lastP > B.yard + 0.02 ? yardImg : picture()));
+      void mediaImage(ASSETS.resolution.yard, yardImg, yard.querySelector('svg'), stage);
+      // the opening's own shot, then the clip that continues it: the callback is the very same moment
+      void mediaVideo(ASSETS.resolution.video, world, 'co-pic co-drill').then((v) => (video = v));
+      void mediaVideo(ASSETS.coldOpen.openVideo, world, 'co-pic co-open').then((v) => {
+        open = v;
+        if (v) v.loop = true;
       });
     },
+    preload: () => clip.warm(),
     enter() {
-      letterbox.open(video ? 1.85 : 2.39);
-      restore(100);
-      clipSound.warm();
+      letterbox.open(1.85);
+      glow.on(true);
     },
-    leave(dir) {
-      if (dir < 0) unpush();
+    leave() {
       clock.show(false);
-      alarm?.stop(400);
-      room?.stop(400);
-      alarm = room = null;
-      clipSound.stop();
+      alarm.set(false, 400);
+      courtyard.set(false, 400);
+      clip.stop();
+      open?.pause();
+      lens.hide(light);
+      glow.on(false);
       signNarrator.hide();
-      stopNarration();
-      seen.reset();
+      muffle(0, 500);
     },
     update(p) {
-      seen(p);
       const crossed = (at: number) => lastP < at && p >= at;
       const crossedBack = (at: number) => lastP >= at && p < at;
 
-      gsap.set(card, { opacity: range(p, 0, 0.02) * (1 - range(p, 0.07, 0.1)) });
+      gsap.set(card, { opacity: range(p, 0, 0.02) * (1 - range(p, 0.065, 0.085)) });
       clock.show(p > 0.06 && p < 0.45);
       clock.set(7 + range(p, 0.06, 0.45) * 20);
 
-      // drill: same light as the cold open…
-      const alarmOn = p >= 0.1 && p < 0.45;
-      stage.classList.toggle('is-alarm', alarmOn && p < 0.38);
-      gsap.set(light, { opacity: alarmOn ? 1 : 0 });
-      light.classList.toggle('is-gold', p >= 0.38);
-      if (crossed(0.1)) alarm = play(ASSETS.audio.scene.alarmReal, 'alarm', { loop: true, volume: 0.9 });
-      if (crossed(0.3)) play(ASSETS.audio.scene.footsteps, null, { volume: 0.7 });
-      if (crossed(0.47)) play(ASSETS.audio.scene.reveal, null, { channel: 'music', volume: 0.8 });
-      if (crossedBack(0.1) || crossed(0.45)) {
-        alarm?.stop(500);
-        alarm = null;
-      }
+      // ---- the alarm is back. We hear it; she sees it.
+      const alarmOn = p >= B.alarm && p < B.yard;
+      if (alarmOn && !alarmAt) alarmAt = performance.now();
+      if (!alarmOn) alarmAt = 0;
+      red.classList.toggle('is-on', alarmOn);
+      alarm.set(alarmOn, 700);
+      if (crossed(B.alarm)) caption('(الإنذار بيرن… والنور بينوّر)', 3000);
+      if (p >= B.alarm && p < B.yard + 0.05 && !isPassing()) lens.show(world, light);
+      else lens.hide(light);
 
-      // she looks up and notices the light
-      const look = range(p, 0.16, 0.2);
-      gsap.set(notice, { opacity: look * (1 - range(p, 0.42, 0.45)), scale: 0.6 + look * 0.4 });
-      gsap.set(alarmRing, { opacity: p >= 0.17 && p < 0.38 ? 1 : 0 });
-      if (p >= 0.17 && p < 0.38) placeRing();
-      if (crossed(0.17)) {
-        caption('مريم رفعت عينها… وشافت الضوء.', 2800);
-        const r = alarmRing.getBoundingClientRect();
-        ripple(r.left + r.width / 2, r.top + r.height / 2, 3);
+      // ---- her eyes rise, she turns to the light, stands up and walks out with the others
+      const waiting = p >= 0.05 && p < B.clip;
+      if (open) {
+        if (waiting && open.paused && !isPassing()) void open.play().catch(() => undefined);
+        else if (!waiting && !open.paused) open.pause();
+        open.style.opacity = p < B.clip ? '1' : '0';
       }
+      if (video) video.style.opacity = p >= B.clip ? '1' : '0';
+      clip.update(range(p, B.clip, B.clipEnd), p >= B.clip && p < B.clipEnd);
+      gsap.set(world, { scale: frame.whole ? 1 : 1.02 + range(p, B.alarm, B.yard) * 0.05, transformOrigin: '60% 55%' });
 
-      // she joins the line and follows the exit sign — scale covers the rightward pan with zero margin gap
-      const walk = range(p, 0.26, 0.44);
-      gsap.set(kids, { x: `${-range(p, 0.12, 0.3) * 38}%`, opacity: 1 - range(p, 0.12, 0.3) * 0.6 });
-      gsap.set(mariam, { x: `${-walk * 62}%`, y: -walk * 30 });
-      gsap.set(world, { x: `${walk * 4}%`, scale: 1.1 });
-      if (crossed(0.28)) caption('شافت علامة الخروج… ومشيت مع الصف.', 2800);
-      // the generated clip (Mariam stands up and joins the line) takes over the walk
-      if (video) {
-        gsap.set(video, { opacity: p < 0.46 ? 1 : 0 });
-        clip.update(range(p, 0.14, 0.45), p >= 0.14 && p < 0.45);
-        // back before the end of the clip: the camera returns to the wide frame
-        if (pushing && p < 0.42 && video.currentTime < video.duration - 0.2) unpush();
+      // ---- the assembly point
+      gsap.set(yard, { opacity: range(p, B.yard, B.yard + 0.045), scale: frame.whole ? 1 : 1.06 - range(p, B.yard, 0.75) * 0.06 });
+      courtyard.set(p >= B.yard, 300);
+      if (crossed(B.yard)) play(ASSETS.audio.scene.reveal, null, { channel: 'music', volume: 0.8 });
+      if (crossed(0.57)) {
+        caption('(المعلمة بترفع إيدها لمريم: برافو!)', 3200); // a gesture she can see, not a voice
+        signNarrator.play(ASSETS.signs.bravo);
       }
+      if (crossedBack(0.57) || crossed(0.75)) signNarrator.hide();
 
-      // assembly point
-      const atYard = range(p, 0.45, 0.5);
-      gsap.set(yard, { opacity: atYard, scale: 1.06 - range(p, 0.45, 0.75) * 0.06 });
-      if (crossed(0.47)) {
-        room = play(ASSETS.audio.scene.yard, 'roomTone', { channel: 'ambience', loop: true, volume: 0.7 });
-        play(null, 'chime', { volume: 0.8 });
-        caption('وصلت نقطة التجمع. المعلمة بتقولها: برافو.', 3200);
-      }
-      if (crossed(0.55)) signNarrator.play(ASSETS.signs.bravo);
-      if (crossedBack(0.55) || crossed(0.75)) signNarrator.hide();
-      if (crossedBack(0.47)) {
-        room?.stop(300);
-        room = null;
-      }
-
-      // callback to the freeze-frame line
-      gsap.set(callback, { opacity: range(p, 0.76, 0.8) });
-      oldLine.style.setProperty('--strike', `${range(p, 0.82, 0.86) * 100}%`);
-      gsap.set(newLine, { opacity: range(p, 0.86, 0.9), y: (1 - range(p, 0.86, 0.9)) * 12 });
+      // ---- the freeze-frame line, rewritten
+      gsap.set(callback, { opacity: range(p, 0.755, 0.79) });
+      oldLine.style.setProperty('--strike', `${range(p, 0.83, 0.86) * 100}%`);
+      gsap.set(newLine, { opacity: range(p, 0.86, 0.885), y: (1 - range(p, 0.86, 0.885)) * 12 });
       if (crossed(0.87)) addSticker('visual-alert');
       lastP = p;
     },

@@ -35,97 +35,6 @@
   border-color: var(--gold);
 }
 
-/* ===== Leader ===== */
-.leader {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-leader);
-  background: #000;
-  display: grid;
-  place-items: center;
-}
-.leader > * {
-  grid-area: 1 / 1;
-}
-.leader__gate {
-  display: grid;
-  justify-items: center;
-  gap: 1.6rem;
-}
-.leader__hint {
-  color: var(--cream-dim);
-  font-size: 18px;
-  margin: 0;
-}
-.leader__count {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: #000;
-}
-.leader__count > * {
-  grid-area: 1 / 1;
-}
-.leader__canvas {
-  border-radius: 50%;
-}
-.leader__num {
-  font: 700 clamp(127px, 31.36vmin, 318px) / 1 var(--font-title);
-  color: #f3efe6;
-  text-shadow: 0 0 2px #000;
-}
-.rating {
-  border: 2px solid var(--gold);
-  padding: 2rem 3rem;
-  text-align: center;
-  max-width: 90vw;
-}
-.rating strong {
-  display: block;
-  font: 600 26px var(--font-title);
-  color: var(--gold);
-  margin-bottom: 0.6rem;
-}
-.rating p {
-  margin: 0;
-  font: 400 clamp(24px, 3.36vw, 34px) var(--font-body);
-}
-.leader__name {
-  display: grid;
-  justify-items: center;
-  gap: 1rem;
-  padding: 1rem;
-}
-.leader__name label {
-  font: 500 clamp(28px, 3.81vw, 45px) var(--font-title);
-}
-.leader__name input {
-  width: min(360px, 80vw);
-  padding: 0.8rem 1rem;
-  font: 400 24px var(--font-body);
-  text-align: center;
-  color: var(--cream);
-  background: var(--ink-2);
-  border: 1px solid rgba(247, 227, 181, 0.3);
-  border-radius: 12px;
-}
-.leader__name input:focus {
-  outline: none;
-  border-color: var(--gold);
-}
-.leader__error {
-  min-height: 1.4em;
-  margin: 0;
-  font-size: 18px;
-  color: #f09595;
-}
-.leader__actions {
-  display: flex;
-  gap: 1.2rem;
-  align-items: center;
-}
-
 /* ===== Layers ===== */
 .layer {
   position: absolute;
@@ -146,46 +55,72 @@
 .co-world {
   position: absolute;
   inset: 0;
-  transform-origin: 68% 70%;
 }
-.co-fx {
-  position: absolute;
-  inset: 0;
-}
-.co-drill {
+.co-pic {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.co-red {
-  position: absolute;
-  inset: -30%;
+.co-open {
+  z-index: 1;
+}
+.co-drill {
+  z-index: 2;
   opacity: 0;
-  mix-blend-mode: multiply;
-  background: conic-gradient(from 0deg at 50% 50%, rgba(255, 95, 85, 0.75), rgba(255, 210, 200, 0.2) 16%, transparent 30%, transparent 50%, rgba(255, 95, 85, 0.65) 58%, rgba(255, 210, 200, 0.2) 72%, transparent 82%);
-  animation: sweep 2.6s linear infinite;
+}
+/* After everyone leaves: one plate. The world around her fades to grey, she keeps her colour
+   (the lens does this with rings and refraction; this is what is seen without it). */
+.co-alone {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  opacity: 0;
+}
+.co-alone__world {
+  filter: grayscale(1) brightness(0.72) contrast(1.05);
+  opacity: 0;
+  transition: opacity 0.5s;
+  -webkit-mask-image: radial-gradient(ellipse 30% 46% at 61% 66%, transparent 45%, #000 100%);
+  mask-image: radial-gradient(ellipse 30% 46% at 61% 66%, transparent 45%, #000 100%);
+}
+.is-deaf .co-alone__world {
+  opacity: 1;
+}
+/* the alarm lamp breathes red over the room */
+.co-red {
+  --lx: 60%;
+  --ly: 0%;
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  opacity: 0;
+  mix-blend-mode: screen;
+  background: radial-gradient(ellipse 85% 100% at 60% 0%, rgba(255, 62, 48, 0.42), rgba(255, 60, 40, 0.12) 45%, transparent 75%);
+  transition: opacity 0.4s;
   pointer-events: none;
 }
-body.reduced .co-red {
+.co-red.is-lamp {
+  background:
+    radial-gradient(circle at var(--lx) var(--ly), rgba(255, 90, 70, 0.95) 0, rgba(255, 60, 48, 0.55) 1.4%, rgba(255, 50, 40, 0.24) 6%, transparent 24%),
+    radial-gradient(ellipse 70% 80% at var(--lx) var(--ly), rgba(255, 70, 50, 0.2), transparent 70%);
+}
+.co-red.is-on {
+  opacity: 1;
+  animation: lamp 0.85s ease-in-out infinite;
+}
+body.reduced .co-red.is-on {
   animation: none;
-  background: rgba(224, 64, 58, 0.18);
+  opacity: 0.6;
 }
-@keyframes sweep {
-  to {
-    transform: rotate(360deg);
+@keyframes lamp {
+  0%,
+  100% {
+    opacity: 0.95;
   }
-}
-.co.is-alarm #alarm-light path {
-  fill: #ff5a4f;
-  filter: drop-shadow(0 0 18px #ff5a4f);
-  animation: blink 0.9s steps(2) infinite;
-}
-@keyframes blink {
-  50% {
-    fill: #a5302b;
-    filter: none;
+  55% {
+    opacity: 0.3;
   }
 }
 .co-dark {
@@ -223,6 +158,7 @@ body.reduced .co-red {
 .co-freeze {
   position: absolute;
   inset: 0;
+  z-index: 8;
   opacity: 0;
   box-shadow: inset 0 0 0 10px #f3efe6;
   backdrop-filter: grayscale(1) contrast(1.15);
@@ -231,6 +167,7 @@ body.reduced .co-red {
 .co-flash {
   position: absolute;
   inset: 0;
+  z-index: 9;
   background: #fff;
   opacity: 0;
   pointer-events: none;
@@ -250,6 +187,14 @@ body.reduced .co-red {
   border-radius: 12px;
   background: transparent;
   transition: background 0.25s;
+}
+.is-upright .co-freeze-text {
+  bottom: auto;
+  top: calc(var(--fy) + var(--fh) + 1rem);
+}
+.is-sideways .co-freeze-text {
+  bottom: 1.4rem;
+  font-size: 26px;
 }
 .co-freeze-text.is-on {
   background: rgba(6, 5, 11, 0.72);
@@ -322,7 +267,7 @@ body.reduced .co-red {
 }
 .ti-tagline {
   margin: 0;
-  font: 400 clamp(21px, 2.46vw, 31px) var(--font-ruqaa);
+  font: 500 clamp(21px, 2.46vw, 31px) var(--font-title);
   color: var(--cream-dim);
   opacity: 0;
 }
@@ -375,6 +320,14 @@ body.reduced .co-red {
   position: absolute;
   inset: 0;
   visibility: hidden;
+}
+.pr-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #05040a;
+  opacity: 0;
+  pointer-events: none;
 }
 .pr-shot > svg,
 .pr-video {
@@ -472,7 +425,8 @@ body.reduced .pr-shot--nurse #bubble {
   margin: 6px;
 }
 .sign-narrator__ph small {
-  font: 13px var(--font-mono);
+  font: 13px var(--font-body);
+  font-variant-numeric: tabular-nums;
   direction: ltr;
   opacity: 0.7;
 }
@@ -651,6 +605,10 @@ body.reduced .pr-shot--nurse #bubble {
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
   transition: opacity 0.6s;
 }
+.is-sideways .vr-hint {
+  top: 7.8rem;
+  bottom: auto;
+}
 .vr-hint.is-gone {
   opacity: 0;
 }
@@ -721,25 +679,6 @@ body.reduced .pr-shot--nurse #bubble {
 
 /* ===== Portrait phones & portrait tablets ===== */
 @media (max-aspect-ratio: 1/1) {
-  .co .layer > svg {
-    position: absolute;
-    top: 0;
-    height: 100%;
-    width: auto;
-    aspect-ratio: 16 / 9;
-    max-width: none;
-    left: calc(55% - 100svh * 16 / 9 * 0.76);
-  }
-  .co .layer > img {
-    object-position: 92% 50%;
-  }
-  .co .co-empty,
-  .co .co-mariam-empty {
-    object-position: 72% 50%;
-  }
-  .co-world {
-    transform-origin: 55% 70%;
-  }
   .ti-center {
     transform: translateY(-10vh);
   }
@@ -769,16 +708,6 @@ body.reduced .pr-shot--nurse #bubble {
   }
 }
 
-/* Generated clips sit above the painted room (but under Mariam in the cold open) and fade in on their beat. */
-.co-fx > .co-drill {
-  z-index: 1;
-  opacity: 0;
-}
-.rs-world > .co-drill {
-  z-index: 3;
-  opacity: 0;
-}
-
 /* Realistic stills over the drawn stand-ins; generated clips (when present) play above them. */
 .pr-still {
   position: absolute;
@@ -790,244 +719,10 @@ body.reduced .pr-shot--nurse #bubble {
 .pr-video {
   z-index: 2;
 }
-/* Mariam stays above the generated drill clip: she is the one who doesn't hear it. */
-.co-world > .co-mariam {
-  z-index: 2;
-}
-
-/* Scene 07: when the generated clip is present it is the whole shot */
-.rs.rs-clip .co-kids,
-.rs.rs-clip .co-mariam,
-.rs.rs-clip .rs-notice {
-  visibility: hidden;
-}
-
-/* Cold open, after the drill: the empty room and Mariam from the same frame */
-.co-fx > .co-empty {
-  z-index: 2;
-  opacity: 0;
-  object-fit: cover;
-  width: 100%;
-  height: 100%;
-}
-.co-world > .co-mariam-empty {
-  z-index: 3;
-  opacity: 0;
-  object-fit: cover;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-
-
 .co-face {
   position: absolute;
   width: 2px;
   height: 2px;
   margin: -1px 0 0 -1px;
-  pointer-events: none;
-}
-@media (max-aspect-ratio: 1/1) {
-  /* the drill clip is framed exactly like the art above it, so Mariam stays on her spot */
-  .co video.co-drill {
-    /* the whole 16:9 frame is laid out (not clipped to the phone's width), because the clip's
-       camera pans and the phone's camera follows Mariam across it */
-    width: auto;
-    max-width: none;
-    height: 100%;
-    aspect-ratio: 16 / 9;
-    inset: 0 auto auto calc((100% - 100vh * 16 / 9) * 0.92);
-  }
-}
-
-/* ===== Loader: the hook plays while the opening loads ===== */
-.leader__load {
-  --k: 0;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(0.8rem, 2vh, 1.4rem);
-  padding: 0 1.5rem;
-  text-align: center;
-}
-.ld-glow {
-  position: absolute;
-  left: 50%;
-  top: 42%;
-  width: min(80vw, 760px);
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  background: radial-gradient(circle, rgba(242, 181, 68, calc(0.07 + var(--k) * 0.13)) 0%, transparent 62%);
-  animation: ld-beat 2.4s ease-in-out infinite;
-  pointer-events: none;
-  z-index: -1;
-}
-@keyframes ld-beat {
-  0%, 100% { scale: 1; }
-  12% { scale: 1.05; }
-  24% { scale: 1; }
-  36% { scale: 1.03; }
-}
-.ld-logo {
-  position: relative;
-  margin: 0;
-  display: grid;
-  font: 700 clamp(84px, 16vw, 210px) / 1.15 var(--font-title);
-}
-.ld-logo > span {
-  grid-area: 1 / 1;
-}
-.ld-logo__ghost {
-  color: transparent;
-  -webkit-text-stroke: 1px rgba(242, 181, 68, 0.35);
-}
-/* the logo fills with light from the right (the way Arabic is read) as the film loads */
-.ld-logo__fill {
-  background: linear-gradient(100deg, var(--gold) 38%, #fff4d8 50%, var(--gold) 62%);
-  background-size: 260% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  clip-path: inset(0 0 0 calc((1 - var(--k)) * 100%));
-  animation: ld-shine 3s linear infinite;
-}
-@keyframes ld-shine {
-  from { background-position: 130% 0; }
-  to { background-position: -130% 0; }
-}
-.ld-slot {
-  min-height: 7.5rem;
-  display: grid;
-  place-items: center;
-}
-.ld-slot > * {
-  grid-area: 1 / 1;
-}
-.ld-progress {
-  display: grid;
-  justify-items: center;
-  gap: 0.8rem;
-}
-/* twelve little blocks — Mariam's building blocks — light up one by one */
-.ld-blocks {
-  display: flex;
-  gap: 7px;
-  direction: rtl;
-}
-.ld-blocks i {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  border: 1px solid rgba(242, 181, 68, 0.35);
-  transform: scale(0.8);
-  transition:
-    background 0.35s,
-    transform 0.45s cubic-bezier(0.34, 1.8, 0.64, 1),
-    box-shadow 0.35s;
-}
-.ld-blocks i.on {
-  background: var(--gold);
-  transform: scale(1);
-  box-shadow: 0 0 12px rgba(242, 181, 68, 0.55);
-}
-.ld-pct {
-  margin: 0;
-  font: 500 15px var(--font-mono);
-  color: var(--cream-dim);
-  letter-spacing: 0.1em;
-}
-.ld-tease {
-  margin: 0;
-  min-height: 1.6em;
-  font: 500 clamp(22px, 2.6vw, 34px) var(--font-ruqaa);
-  color: var(--cream);
-}
-.leader__load.is-ready .ld-glow {
-  animation: ld-flash 1.4s ease-out 1, ld-beat 2.4s ease-in-out 1.4s infinite;
-}
-@keyframes ld-flash {
-  0% { scale: 1.25; opacity: 1; filter: brightness(2.2); }
-  100% { scale: 1; filter: none; }
-}
-.leader__load .leader__gate {
-  gap: 0.85rem;
-}
-.leader__inline-name {
-  width: min(330px, 84vw);
-  min-height: 44px;
-  padding: 0.6rem 1rem;
-  border-radius: 999px;
-  border: 1px solid rgba(247, 227, 181, 0.28);
-  background: rgba(21, 19, 31, 0.78);
-  color: var(--cream);
-  font: 400 16px var(--font-body);
-  text-align: center;
-  transition: border-color 0.2s;
-}
-.leader__inline-name::placeholder {
-  color: var(--mute);
-}
-.leader__inline-name:focus {
-  outline: none;
-  border-color: var(--gold);
-}
-.leader__load .leader__hint {
-  font-size: 15px;
-}
-.leader__load .leader__start {
-  min-height: 50px;
-  animation: ld-call 2.2s ease-in-out infinite;
-}
-@keyframes ld-call {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(242, 181, 68, 0.45); }
-  50% { box-shadow: 0 0 0 14px rgba(242, 181, 68, 0); }
-}
-body.reduced .ld-glow,
-body.reduced .ld-logo__fill,
-body.reduced .leader__start {
-  animation: none;
-}
-.ld-sound {
-  position: fixed;
-  bottom: 7vh;
-  left: 50%;
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-height: 44px;
-  padding: 0.55rem 1.2rem;
-  border-radius: 999px;
-  border: 1px solid rgba(247, 227, 181, 0.3);
-  background: rgba(11, 10, 18, 0.72);
-  color: var(--cream-dim);
-  font: 500 15px var(--font-body);
-  cursor: pointer;
-  transition: opacity 0.6s, border-color 0.2s;
-}
-.ld-sound:hover {
-  border-color: var(--gold);
-  color: var(--cream);
-}
-.ld-sound svg {
-  width: 20px;
-  height: 20px;
-  fill: currentColor;
-}
-.ld-sound svg .w {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  animation: ld-wave 1.6s ease-in-out infinite;
-}
-@keyframes ld-wave {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
-}
-.ld-sound.is-on {
-  opacity: 0;
   pointer-events: none;
 }

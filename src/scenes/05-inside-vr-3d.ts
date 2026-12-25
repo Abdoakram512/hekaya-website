@@ -1,3 +1,4 @@
+import { fontsReady } from '../core/fonts';
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { ASSETS, exists, url } from '../core/assets';
@@ -44,7 +45,7 @@ function captionTexture(text: string): THREE.CanvasTexture {
   g.lineWidth = 5;
   g.stroke();
   g.fillStyle = '#f7e3b5';
-  g.font = '600 60px "IBM Plex Sans Arabic", sans-serif';
+  g.font = '600 60px "IBM Plex Sans Arabic"';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.direction = 'rtl';
@@ -73,6 +74,7 @@ export async function createVrController(opts: {
   reticle: HTMLElement;
   onFound: (h: VrHotspot) => void;
 }): Promise<VrController> {
+  await fontsReady; // the labels are drawn once, on canvases
   const renderer = await getRenderer();
   const scene3 = new THREE.Scene();
   scene3.background = new THREE.Color('#0b0a12');

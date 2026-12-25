@@ -7,19 +7,20 @@ import { letterbox, ripple } from '../core/film-ui';
 import { holdAutoPlay } from '../core/autoplay';
 import { addSticker, onStateChange, state } from '../core/state';
 import { quiz } from '../content/situations';
+import { icon } from '../core/icons';
 
 const ar = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 const OPTIONS = ['a', 'b', 'c'] as const;
 
 const STICKER_META: Record<string, { label: string; icon: string }> = {
-  'vr-adam': { label: 'آدم بيلوّن', icon: '🖍️' },
-  'vr-schedule': { label: 'الجدول البصري', icon: '📋' },
-  'vr-teacher': { label: 'المعلمة والباب', icon: '🚪' },
-  'session-recorded': { label: 'جلسة مسجّلة', icon: '📊' },
-  'visual-alert': { label: 'التنبيه البصري', icon: '✨' },
-  'sign-1': { label: 'تحدّي: المساعدة', icon: '🌟' },
-  'sign-2': { label: 'تحدّي: الفهم', icon: '💡' },
-  'sign-3': { label: 'تحدّي: اللعب', icon: '🧩' },
+  'vr-adam': { label: 'آدم بيلوّن', icon: icon.crayon },
+  'vr-schedule': { label: 'الجدول البصري', icon: icon.schedule },
+  'vr-teacher': { label: 'المعلمة والباب', icon: icon.door },
+  'session-recorded': { label: 'جلسة مسجّلة', icon: icon.chart },
+  'visual-alert': { label: 'التنبيه البصري', icon: icon.alarm },
+  'sign-1': { label: 'تحدّي: المساعدة', icon: icon.hand },
+  'sign-2': { label: 'تحدّي: الفهم', icon: icon.bulb },
+  'sign-3': { label: 'تحدّي: اللعب', icon: icon.blocks },
 };
 
 /**
@@ -92,7 +93,7 @@ export function signQuiz(): Scene {
       return;
     }
     state.collectedStickers.forEach((id, i) => {
-      const meta = STICKER_META[id] ?? { label: id, icon: '✦' };
+      const meta = STICKER_META[id] ?? { label: id, icon: icon.star };
       const s = document.createElement('span');
       s.className = 'sticker';
       s.style.setProperty('--r', `${((i * 37) % 10) - 5}deg`);

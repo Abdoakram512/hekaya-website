@@ -4,7 +4,7 @@ import { isPassing, range } from '../core/scroll';
 import { ASSETS, url } from '../core/assets';
 import { play, type Handle } from '../core/audio';
 import { letterbox, grain } from '../core/film-ui';
-import { narrate, paced, stopNarration } from '../core/subtitles';
+import { voices } from '../content/narration';
 import { affiliation, developers } from '../content/credits';
 import { state } from '../core/state';
 import { stopCreditsMusic } from './09-credits';
@@ -25,8 +25,6 @@ export function developersScene(): Scene {
   let idle: number | undefined;
   let applauded = false;
   let room: Handle | null = null;
-  let narrated = false;
-  let timers: number[] = [];
   const lit = new Set<number>();
 
   const light = (i: number) => {
@@ -39,16 +37,19 @@ export function developersScene(): Scene {
     lit.delete(i);
     people[i]?.classList.remove('is-lit');
   };
-  const clearTimers = () => {
-    timers.forEach(clearTimeout);
-    timers = [];
-  };
+  // each spotlight comes on with the name she says
+  const voice = voices
+    .developers()
+    .cue(3.4, () => light(0))
+    .cue(4.38, () => light(1));
 
   return {
     id: '11',
     title: developers.title,
     vh: 4,
     chapter: true,
+    sounds: [ASSETS.audio.scene.spotlight, ASSETS.audio.scene.applause, ASSETS.audio.scene.presentNext],
+    voice,
     build(s) {
       stage = s;
       stage.classList.add('devs');
@@ -102,27 +103,13 @@ export function developersScene(): Scene {
     leave(dir) {
       room?.stop(900);
       room = null;
-      clearTimers();
       if (dir > 0) stopCreditsMusic(1100);
-      if (dir < 0) {
-        stopNarration();
-        narrated = false;
-        people.forEach((_, i) => dark(i));
-      }
+      if (dir < 0) people.forEach((_, i) => dark(i));
     },
     update(p) {
-      if (p > 0.03 && !narrated && !isPassing()) {
-        narrated = true;
-        void narrate(ASSETS.audio.narration.n10, ASSETS.subtitles.n10, paced(['ورا الشاشة…', 'مطوّرين المشروع.', 'أكرم… وأبو القاسم.'], 0.1));
-        timers.push(window.setTimeout(() => light(0), 2600), window.setTimeout(() => light(1), 4000));
-      }
       if (p >= 0.28) light(0);
       if (p >= 0.42) light(1);
-      if (p < 0.03) {
-        clearTimers();
-        narrated = false;
-        people.forEach((_, i) => dark(i));
-      }
+      if (p < 0.03) people.forEach((_, i) => dark(i));
       // Smoothly dim the stage portraits right down to 0.10 before the closing dedication card appears (zero text collision!)
       const e = range(p, 0.72, 0.8);
       stage.style.setProperty('--dv-dim', String(1 - e * 0.9));

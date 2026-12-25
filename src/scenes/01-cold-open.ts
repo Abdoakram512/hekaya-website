@@ -3,55 +3,33 @@ import { Clip } from '../core/clip';
 import { tier } from '../core/quality';
 import type { Scene } from '../core/scroll';
 import { range, isPassing } from '../core/scroll';
-import { ASSETS, mediaImage, mediaVideo, exists, url } from '../core/assets';
-import { play, silence, restore, type Handle, ScrubSound } from '../core/audio';
-import { caption, narrationBeat, stopNarration, suppressSubtitles } from '../core/subtitles';
+import { ASSETS, mediaVideo, url } from '../core/assets';
+import { bed, ClipSound, muffle, play } from '../core/audio';
+import { caption, suppressSubtitles } from '../core/subtitles';
 import { clock, letterbox, grain, ripple, timeline } from '../core/film-ui';
+import { frame, Glow, inFrame, offerTurn } from '../core/frame';
+import { lens, type LensShot } from '../core/lens';
 import { getLenis, pauseScroll, setLerp } from '../core/lenis';
 import { isAutoPlaying } from '../core/autoplay';
 import { isReduced } from '../core/motion';
-import { classroomBg, kidsLayer, mariamLayer } from './art';
+import { voices } from '../content/narration';
 
 const TIME_TEXT = 'الساعة ١٠:٤٢ صباحًا';
 const FREEZE_TEXT = 'مريم ما سمعتش الإنذار.';
-const MARIAM_FALLBACK_POS = { x: 0.76, y: 0.66 };
 
-type CoverBox = { ox: number; oy: number; dw: number; dh: number; bw: number; bh: number; px: number; py: number };
-
-const boxCache = new WeakMap<HTMLImageElement, CoverBox>();
-
-function computeCoverBox(el: HTMLImageElement): CoverBox | null {
-  const bw = el.offsetWidth;
-  const bh = el.offsetHeight;
-  const nw = el.naturalWidth;
-  const nh = el.naturalHeight;
-  if (!bw || !bh || !nw || !nh) return null;
-  const k = Math.max(bw / nw, bh / nh);
-  const [px, py] = getComputedStyle(el)
-    .objectPosition.split(' ')
-    .map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : 0.5));
-  const dw = nw * k;
-  const dh = nh * k;
-  const box: CoverBox = { ox: (bw - dw) * px, oy: (bh - dh) * py, dw, dh, bw, bh, px, py };
-  boxCache.set(el, box);
-  return box;
-}
-
-function coverBox(el: HTMLImageElement): CoverBox | null {
-  return boxCache.get(el) ?? computeCoverBox(el);
-}
-
-function coverPoint(el: HTMLImageElement, fx: number, fy: number): { x: number; y: number } | null {
-  const b = coverBox(el);
-  return b && { x: b.ox + fx * b.dw, y: b.oy + fy * b.dh };
-}
+/** Beats of the scene (fractions of its scroll) */
+const B = { picture: 0.1, alarm: 0.3, alone: 0.45, dark: 0.6, gate: 0.66, freeze: 0.8 };
+/** Where things are in the pictures (fractions of the 16:9 frame) */
+const FACE_OPEN = [0.632, 0.57] as const;
+const FACE_ALONE = [0.645, 0.6] as const;
+const LAMP = [0.41, 0.125] as const;
 
 export function coldOpen(): Scene {
   let stage: HTMLElement;
   let world: HTMLElement;
-  let worldFx: HTMLElement;
-  let kids: HTMLElement;
-  let mariam: HTMLElement;
+  let aloneEl: HTMLElement;
+  let alonePic: HTMLImageElement;
+  let openStill: HTMLImageElement;
   let red: HTMLElement;
   let black: HTMLElement;
   let timeText: HTMLElement;
@@ -61,15 +39,19 @@ export function coldOpen(): Scene {
   let freezeText: HTMLElement;
   let flash: HTMLElement;
   let ring: HTMLElement;
+  let faceMark: HTMLElement;
+  let open: HTMLVideoElement | null = null;
   let drill: HTMLVideoElement | null = null;
+  let glow: Glow;
 
-  let room: Handle | null = null;
-  let alarm: Handle | null = null;
   let lastP = 0;
   let found = false;
   let gating = false;
   let froze = false;
   let vibrated = false;
+  let typedShown = 0;
+  let cutAt = 0; // when the alone shot began
+  let wide = false;
   const light = { x: innerWidth * 0.3, y: innerHeight * 0.5, r: 170 };
   let dwell = 0;
   let gateRaf = 0;
@@ -77,84 +59,27 @@ export function coldOpen(): Scene {
   let autoTimer: number | undefined;
   let guideTimer: number | undefined;
 
-  const crossed = (p: number, at: number) => lastP < at && p >= at;
-  const intro = narrationBeat(
-    ASSETS.audio.narration.n01,
-    ASSETS.subtitles.n01,
-    [
-      'استنى… بص على الساعة.',
-      'عشرة… واتنين وأربعين دقيقة.',
-      'يوم عادي… في فصل عادي.',
-      'مريم قاعدة في مكانها… بتبني قطة من المكعبات… حتة… حتة.',
-      'بس بعد ثواني… كل حاجة هتتغيّر.',
-    ],
-    0.015,
-  );
-  const alone = narrationBeat(
-    ASSETS.audio.narration.n01b,
-    ASSETS.subtitles.n01b,
-    ['الإنذار بيرن… الكل قام… الكل خرج.', 'ومريم؟', 'لسه… قاعدة في مكانها.', 'مريم… ما سمعتش الإنذار.'],
-    0.8,
-  );
-  let typedShown = 0;
-  let faceMark: HTMLElement;
-  let muffled: Handle | null = null;
-  let drone: Handle | null = null;
-  let emptyRoom: HTMLImageElement;
-  let mariamAlone: HTMLImageElement;
-  let mariamImg: HTMLImageElement;
-  let hasEmpty = false;
-  let track: { fps: number; t: number[][] } | null = null;
-  void fetch(url(ASSETS.coldOpen.drillTrack))
-    .then((r) => (r.ok ? r.json() : null))
-    .then((j) => (track = j))
-    .catch(() => undefined);
-  let followRaf = 0;
+  const morning = voices.morning();
+  const alarmLines = voices.alarm();
+  const drillClip = new Clip(() => drill, new ClipSound(ASSETS.audio.scene.drill, 0.85));
+  const room = bed(ASSETS.audio.ambience.roomTone, 'roomTone');
+  const alarm = bed(ASSETS.audio.scene.alarmReal, 'alarm', { channel: 'sfx', volume: 0.95 });
+  // what is left inside her silence: heard clearly while the rest of the world is muffled
+  const hush = bed(ASSETS.audio.scene.muffled, null, { volume: 0.5, clear: true });
+  const drone = bed(ASSETS.audio.scene.drone, 'lowDrone', { volume: 0.55, clear: true });
 
-  const invalidateBoxes = () => {
-    if (mariamImg) boxCache.delete(mariamImg);
-    if (mariamAlone) boxCache.delete(mariamAlone);
+  // the alarm keeps calling: its rings cross the empty room and break on her
+  const aloneShot: LensShot = {
+    picture: () => alonePic,
+    from: LAMP,
+    girl: FACE_ALONE,
+    bubble: 0.3,
+    beats: [0],
+    every: 0.85,
+    clock: () => (performance.now() - cutAt) / 1000,
+    tint: [1, 0.36, 0.24],
+    power: () => (lastP < B.dark ? 1 : 0),
   };
-
-  const placeMariam = () => {
-    if (!drill || !track || !mariamImg || mariamImg.hidden) return;
-    const box = coverBox(mariamImg);
-    if (!box) return;
-    const f = Math.min(track.t.length - 1, Math.max(0, drill.currentTime * track.fps));
-    const i = Math.floor(f);
-    const a = track.t[i];
-    const b = track.t[Math.min(i + 1, track.t.length - 1)];
-    const m = f - i;
-    const s = a[0] + (b[0] - a[0]) * m;
-    const tx = a[1] + (b[1] - a[1]) * m;
-    const ty = a[2] + (b[2] - a[2]) * m;
-    const k = Math.max(box.bw / 16, box.bh / 9);
-    const dw = 16 * k;
-    const dh = 9 * k;
-    const ox = (box.bw - dw) * box.px;
-    const oy = (box.bh - dh) * box.py;
-    mTrack = { s, x: (1 - s) * ox + tx * dw, y: (1 - s) * oy + ty * dh };
-    mariam.style.transformOrigin = '0 0';
-    mariam.style.transform = `translate(${mTrack.x}px, ${mTrack.y}px) scale(${s})`;
-  };
-  const followDrill = (on: boolean) => {
-    if (on && !followRaf) {
-      const loop = () => {
-        placeMariam();
-        aimCamera(camP);
-        followRaf = drill && !drill.paused ? requestAnimationFrame(loop) : 0;
-      };
-      followRaf = requestAnimationFrame(loop);
-    }
-    if (!on) {
-      cancelAnimationFrame(followRaf);
-      followRaf = 0;
-    }
-    placeMariam();
-  };
-  const drillSound = new ScrubSound(ASSETS.audio.scene.drill, { volume: 0.85 });
-  const drillClip = new Clip(() => drill, drillSound);
-  const crossedBack = (p: number, at: number) => lastP >= at && p < at;
 
   function mariamCenter() {
     const r = faceMark.getBoundingClientRect();
@@ -175,31 +100,21 @@ export function coldOpen(): Scene {
     darkCue.classList.add('is-gone');
     const m = mariamCenter();
     const d = Math.hypot(m.x - light.x, m.y - light.y);
-    const warmth = Math.max(0, Math.min(1, 1 - d / (Math.min(innerWidth, innerHeight) * 0.55)));
-    applyLight(warmth);
+    applyLight(Math.max(0, Math.min(1, 1 - d / (Math.min(innerWidth, innerHeight) * 0.55))));
   }
 
   function stopGateLoop() {
-    if (gateRaf) {
-      cancelAnimationFrame(gateRaf);
-      gateRaf = 0;
-    }
+    cancelAnimationFrame(gateRaf);
+    gateRaf = 0;
   }
 
   function runGateLoop(t: number) {
-    if (!gating || found) {
-      gateRaf = 0;
-      return;
-    }
+    if (!gating || found) return;
     const dt = t - rafLast;
     rafLast = t;
     const m = mariamCenter();
-    const d = Math.hypot(m.x - light.x, m.y - light.y);
-    dwell = d < light.r * 0.78 ? dwell + dt : 0;
-    if (dwell > 550) {
-      markFound();
-      return;
-    }
+    dwell = Math.hypot(m.x - light.x, m.y - light.y) < light.r * 0.78 ? dwell + dt : 0;
+    if (dwell > 550) return markFound();
     gateRaf = requestAnimationFrame(runGateLoop);
   }
 
@@ -216,84 +131,66 @@ export function coldOpen(): Scene {
     ring.style.top = `${m.y}px`;
     gsap.fromTo(ring, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'back.out(2)' });
     ripple(m.x, m.y, 3);
-    gsap.to(light, {
-      r: Math.max(innerWidth, innerHeight),
-      duration: 1.4,
-      ease: 'power2.inOut',
-      onUpdate: () => applyLight(1),
-    });
+    gsap.to(light, { r: Math.max(innerWidth, innerHeight), duration: 1.4, ease: 'power2.inOut', onUpdate: () => applyLight(1) });
     caption('لقيناها… لسه بتلعب، ومش واخدة بالها.', 2800);
+    getLenis().start();
+  }
+
+  /** the viewer jumped away while the lights were still out */
+  function dropGate() {
+    darkCue.classList.add('is-gone');
+    if (!gating) return;
+    gating = false;
+    stopGateLoop();
+    clearTimeout(autoTimer);
+    clearTimeout(guideTimer);
     getLenis().start();
   }
 
   function startGate() {
     if (found || gating) return;
     gating = true;
-    if (isReduced()) {
-      markFound();
-      return;
-    }
+    if (isReduced()) return markFound();
     getLenis().stop();
+    light.r = Math.min(170, frame.h * 0.42);
+    applyLight();
     darkCue.classList.remove('is-gone');
     caption('النور قطع… دوّر على مريم بالكشّاف', 3800);
     rafLast = performance.now();
     stopGateLoop();
     gateRaf = requestAnimationFrame(runGateLoop);
-    const touch = matchMedia('(pointer: coarse)').matches;
-    if (touch)
+    if (matchMedia('(pointer: coarse)').matches)
       guideTimer = window.setTimeout(() => {
         const m = mariamCenter();
-        gsap.to(light, {
-          x: m.x,
-          y: m.y,
-          duration: 1.3,
-          ease: 'power2.inOut',
-          onUpdate: () => applyLight(0.8),
-        });
+        gsap.to(light, { x: m.x, y: m.y, duration: 1.3, ease: 'power2.inOut', onUpdate: () => applyLight(0.8) });
       }, 4500);
     autoTimer = window.setTimeout(markFound, isAutoPlaying() ? 4000 : 9000);
   }
 
-  // ---- Camera: stays locked on Mariam without ever exposing an empty screen edge
-  let mTrack = { s: 1, x: 0, y: 0 };
-  let camP = 0;
+  // ---- Camera. On phones the whole picture stays in view; on computers it leans in towards Mariam.
+  const io = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
   function aimCamera(p: number): void {
-    camP = p;
-    const io = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-    let cam = 1.02;
-    if (p < 0.29) cam = 1.02 + io(range(p, 0.11, 0.29)) * 0.52;
-    else if (p < 0.45) cam = 1.54 - io(range(p, 0.29, 0.315)) * 0.44;
-    else cam = 1.1 + io(range(p, 0.45, 0.8)) * 0.34 + range(p, 0.8, 0.86) * 0.04;
-    const shakeK = p >= 0.3 && p < 0.34 && !isReduced() ? 1 - range(p, 0.3, 0.34) : 0;
-    const isAlone = hasEmpty && p >= 0.45;
-    const faceImg = isAlone ? mariamAlone : mariamImg && !mariamImg.hidden ? mariamImg : null;
-    const box = faceImg ? coverBox(faceImg) : null;
-    const raw = (faceImg && coverPoint(faceImg, isAlone ? 0.665 : 0.82, isAlone ? 0.56 : 0.58)) || {
-      x: innerWidth * MARIAM_FALLBACK_POS.x,
-      y: innerHeight * MARIAM_FALLBACK_POS.y,
-    };
-    const mt = isAlone ? { s: 1, x: 0, y: 0 } : mTrack;
-    const f = { x: mt.x + mt.s * raw.x, y: mt.y + mt.s * raw.y };
+    const alone = p >= B.alone;
+    const inDrill = p >= B.alarm && !alone;
+    let cam: number;
+    if (frame.whole) cam = alone ? 1 + io(range(p, B.alone, B.freeze)) * 0.1 : inDrill ? 1.015 : 1;
+    else if (inDrill) cam = 1.03 + range(p, B.alarm, B.alone) * 0.04;
+    else cam = alone ? 1.02 + io(range(p, B.alone, B.freeze)) * 0.3 : 1.02 + io(range(p, 0.11, 0.29)) * 0.4;
+    const [fx, fy] = inDrill ? [0.6, 0.45] : alone ? FACE_ALONE : FACE_OPEN;
+    const f = inFrame(fx, fy);
     faceMark.style.left = `${f.x}px`;
     faceMark.style.top = `${f.y}px`;
-    const W = innerWidth;
-    const H = innerHeight;
-    const portrait = H > W;
-    const k = portrait ? 1 : Math.min(1, (cam - 1.02) / 0.3);
-    const tx = W * (portrait ? 0.5 : 0.6);
-    const safeClamp = (v: number, lo: number, hi: number) => (lo <= hi ? Math.max(lo, Math.min(hi, v)) : (lo + hi) * 0.5);
-    // Bound strictly inside the stage element [0..W, 0..H] so scaling/panning NEVER reveals a black border gap
-    const minDx = W - f.x - (W - f.x) * cam;
-    const maxDx = -(f.x + (0 - f.x) * cam);
-    const minDy = H - f.y - (H - f.y) * cam;
-    const maxDy = -(f.y + (0 - f.y) * cam);
-    void box;
-    const dx = safeClamp((tx - f.x) * k, minDx, maxDx);
-    const dy = safeClamp((H * 0.5 - f.y) * k, minDy, maxDy);
+    const { w: W, h: H } = frame;
+    // she drifts towards the middle as the camera closes in, and the picture always covers its box
+    const k = Math.min(1, (cam - 1) / 0.3);
+    const clamp = (v: number, lo: number, hi: number) => (lo <= hi ? Math.max(lo, Math.min(hi, v)) : (lo + hi) / 2);
+    const dx = clamp((W * 0.56 - f.x) * k, (W - f.x) * (1 - cam), f.x * (cam - 1));
+    const dy = clamp((H * 0.5 - f.y) * k, (H - f.y) * (1 - cam), f.y * (cam - 1));
+    const shake = inDrill && !isReduced() ? (1 - range(p, B.alarm, B.alarm + 0.035)) * (frame.whole ? 0.4 : 1) : 0;
     gsap.set(world, {
       scale: cam,
-      x: dx + Math.sin(p * 900) * 6 * shakeK,
-      y: dy + Math.cos(p * 1300) * 4 * shakeK,
+      x: dx + Math.sin(p * 900) * 5 * shake,
+      y: dy + Math.cos(p * 1300) * 3 * shake,
       transformOrigin: `${f.x}px ${f.y}px`,
     });
   }
@@ -303,32 +200,46 @@ export function coldOpen(): Scene {
     title: 'الافتتاحية',
     vh: 6,
     chapter: true,
+    sounds: [
+      ASSETS.audio.scene.digit,
+      ASSETS.audio.scene.key,
+      ASSETS.audio.sfx.clockTick,
+      ASSETS.audio.ambience.roomTone,
+      ASSETS.audio.scene.drill,
+      ASSETS.audio.scene.alarmReal,
+      ASSETS.audio.scene.impact,
+      ASSETS.audio.scene.muffled,
+      ASSETS.audio.scene.drone,
+      ASSETS.audio.scene.shutterFreeze,
+      ASSETS.audio.narration.n01b,
+    ],
+    voice: morning,
     build(s) {
       stage = s;
       stage.classList.add('co');
       stage.innerHTML = `
-        <div class="co-world">
-          <div class="co-fx">
-            <div class="layer co-bg"><img alt="" hidden />${classroomBg}</div>
-            <div class="layer co-kids"><img alt="" hidden />${kidsLayer}</div>
+        <div class="film-frame">
+          <div class="co-world">
+            <img class="co-pic co-open-still" alt="" src="${url(ASSETS.coldOpen.openStill)}" />
+            <div class="co-alone">
+              <img class="co-pic" alt="" src="${url(ASSETS.coldOpen.aloneStill)}" />
+              <img class="co-pic co-alone__world" alt="" src="${url(ASSETS.coldOpen.aloneStill)}" />
+            </div>
             <div class="co-red" aria-hidden="true"></div>
-            <img class="layer co-empty" alt="" hidden />
+            <i class="co-face" aria-hidden="true"></i>
           </div>
-          <div class="layer co-mariam"><img alt="" hidden />${mariamLayer}</div>
-          <img class="layer co-mariam-empty" alt="" hidden />
-          <i class="co-face" aria-hidden="true"></i>
+          <div class="co-freeze" aria-hidden="true"></div>
+          <div class="co-flash" aria-hidden="true"></div>
         </div>
         <div class="co-dark" aria-hidden="true"></div>
         <div class="co-dark-cue is-gone" aria-hidden="true">حرّك الكشّاف عشان تلاقي مريم</div>
-        <div class="co-freeze" aria-hidden="true"></div>
-        <div class="co-flash" aria-hidden="true"></div>
         <div class="co-freeze-text"></div>
         <div class="co-black"><p class="co-time"></p></div>
         <div class="found-ring" aria-hidden="true"></div>`;
       world = stage.querySelector('.co-world')!;
-      worldFx = stage.querySelector('.co-fx')!;
-      kids = stage.querySelector('.co-kids')!;
-      mariam = stage.querySelector('.co-mariam')!;
+      openStill = stage.querySelector('.co-open-still')!;
+      aloneEl = stage.querySelector('.co-alone')!;
+      alonePic = aloneEl.querySelector('img')!;
       red = stage.querySelector('.co-red')!;
       black = stage.querySelector('.co-black')!;
       timeText = stage.querySelector('.co-time')!;
@@ -338,207 +249,134 @@ export function coldOpen(): Scene {
       freezeText = stage.querySelector('.co-freeze-text')!;
       flash = stage.querySelector('.co-flash')!;
       ring = stage.querySelector('.found-ring')!;
-
-      const bg = stage.querySelector('.co-bg') as HTMLElement;
-      mariamImg = mariam.querySelector('img')!;
-      mariamImg.addEventListener('load', invalidateBoxes);
-      void mediaImage(ASSETS.coldOpen.classroomBg, bg.querySelector('img')!, bg.querySelector('svg'), stage);
-      void mediaImage(ASSETS.coldOpen.kidsLayer, kids.querySelector('img')!, kids.querySelector('svg'), stage);
-      void mediaImage(ASSETS.coldOpen.mariamLayer, mariamImg, mariam.querySelector('svg'), stage);
-      void mediaVideo(ASSETS.coldOpen.drillVideo, worldFx, 'layer co-drill').then((v) => {
-        drill = v;
-        if (v) worldFx.appendChild(emptyRoom);
-      });
-      emptyRoom = stage.querySelector('.co-empty')!;
-      mariamAlone = stage.querySelector('.co-mariam-empty')!;
-      mariamAlone.addEventListener('load', invalidateBoxes);
       faceMark = stage.querySelector('.co-face')!;
-      void exists(ASSETS.coldOpen.classroomEmpty).then((ok) => {
-        if (!ok) return;
-        emptyRoom.src = url(ASSETS.coldOpen.classroomEmpty);
-        mariamAlone.src = url(ASSETS.coldOpen.mariamEmpty);
-        emptyRoom.hidden = mariamAlone.hidden = false;
-        hasEmpty = true;
+      glow = new Glow(stage, () => (lastP >= B.alone ? alonePic : lastP >= B.alarm ? drill : open?.readyState ? open : openStill));
+
+      const [lx, ly] = LAMP;
+      red.style.setProperty('--lx', `${lx * 100}%`);
+      red.style.setProperty('--ly', `${ly * 100}%`);
+      void mediaVideo(ASSETS.coldOpen.drillVideo, world, 'co-pic co-drill').then((v) => (drill = v));
+      void mediaVideo(ASSETS.coldOpen.openVideo, world, 'co-pic co-open').then((v) => {
+        open = v;
+        if (v) v.loop = true;
       });
 
       applyLight();
       window.addEventListener('pointermove', onPointer);
-      window.addEventListener('resize', invalidateBoxes);
+      window.addEventListener('pointerdown', onPointer);
+      window.addEventListener('resize', () => aimCamera(lastP));
     },
-    enter(dir) {
+    enter() {
       setLerp(0.055);
       timeline.show(false);
+      wide = false;
       letterbox.open(2.39);
       grain.set(0.12);
-      drillSound.warm();
-      if (dir < 0 && lastP > 0.1 && lastP < 0.45)
-        room = play(ASSETS.audio.ambience.roomTone, 'roomTone', {
-          channel: 'ambience',
-          loop: true,
-        });
+      glow.on(true);
     },
     leave() {
       setLerp();
-      stopGateLoop();
-      followDrill(false);
+      dropGate();
+      drillClip.stop();
+      open?.pause();
+      glow.on(false);
+      offerTurn(false);
+      lens.hide(aloneShot);
       suppressSubtitles(false);
       clock.show(false);
-      room?.stop(600);
-      alarm?.stop(600);
-      room = alarm = null;
-      drillSound.stop();
-      muffled?.stop(300);
-      drone?.stop(300);
-      muffled = drone = null;
+      alarmLines.leave();
+      for (const b of [room, alarm, hush, drone]) b.set(false, 600);
+      muffle(0, 1200);
       typedShown = 0;
-      stopNarration();
-      intro.reset();
-      alone.reset();
-      if (silenceOn) {
-        restore(200);
-        silenceOn = false;
-      }
     },
-    update(p) {
-      intro(p);
-      alone(p);
-      // ---- Beat 1: black + typewriter time + clock
-      const typed = Math.round(range(p, 0.015, 0.08) * TIME_TEXT.length);
+    update(p, dir) {
+      const crossed = (at: number) => lastP < at && p >= at;
+      alarmLines.update(p, dir);
+
+      // ---- Beat 1: black, the hour typed letter by letter, the clock
+      const typed = Math.round(range(p, 0.012, 0.045) * TIME_TEXT.length);
       if (typed > typedShown && !isPassing()) {
-        const ch = TIME_TEXT[typed - 1] ?? '';
-        play(/[٠-٩:]/.test(ch) ? ASSETS.audio.scene.digit : ASSETS.audio.scene.key, 'tick', { volume: /[٠-٩:]/.test(ch) ? 0.5 : 0.3 });
+        const digit = /[٠-٩:]/.test(TIME_TEXT[typed - 1] ?? '');
+        play(digit ? ASSETS.audio.scene.digit : ASSETS.audio.scene.key, 'tick', { volume: digit ? 0.5 : 0.3 });
       }
       typedShown = typed;
       timeText.textContent = TIME_TEXT.slice(0, typed);
-      gsap.set(black, { opacity: p < 0.1 ? 1 : 1 - range(p, 0.1, 0.14) });
-      gsap.set(timeText, { opacity: p < 0.1 ? 1 : 0 });
+      gsap.set(black, { opacity: 1 - range(p, B.picture, B.picture + 0.035) });
+      gsap.set(timeText, { opacity: 1 - range(p, B.picture - 0.02, B.picture) });
       clock.show(p > 0.06 && p < 0.96);
-      const sec = 7 + range(p, 0.06, 0.95) * 24;
-      if (clock.set(sec) && p < 0.45 && p > 0.06) play(ASSETS.audio.sfx.clockTick, 'tick', { volume: 0.65 });
+      if (clock.set(7 + range(p, 0.06, 0.95) * 24) && p < B.alone && p > 0.06) play(ASSETS.audio.sfx.clockTick, 'tick', { volume: 0.65 });
 
-      aimCamera(p);
-      if (crossed(p, 0.12)) {
-        room = play(ASSETS.audio.ambience.roomTone, 'roomTone', {
-          channel: 'ambience',
-          loop: true,
-        });
-        caption('مريم بتبني قطة من المكعبات.', 3000);
-      }
-      if (crossedBack(p, 0.12)) {
-        room?.stop(400);
-        room = null;
+      // ---- Beat 2: an ordinary morning — Mariam at her blocks, in one real shot
+      const inOpen = p >= 0.06 && p < B.alarm;
+      offerTurn(p >= 0.13 && p < B.alarm && !isPassing());
+      if (open) {
+        if (inOpen && open.paused && !isPassing()) void open.play().catch(() => undefined);
+        else if (!inOpen && !open.paused) open.pause();
+        open.style.opacity = p < B.alarm ? '1' : '0';
       }
 
-      // ---- Beat 3: the drill
-      gsap.set(red, { opacity: p >= 0.3 && p < 0.8 ? 1 : 0 });
-      stage.classList.toggle('is-alarm', p >= 0.3 && p < 0.8);
-      const inDrill = !!drill && p >= 0.3 && p < 0.95;
-      gsap.set(kids, { opacity: inDrill ? 0 : 1 });
-      if (drill) {
-        gsap.set(drill, { opacity: inDrill ? 1 : 0 });
-        drillClip.update(range(p, 0.3, 0.45), p >= 0.3 && p < 0.45);
-        followDrill(p >= 0.3 && p < 0.45);
-      }
-      if (crossed(p, 0.3)) {
-        alarm = play(ASSETS.audio.scene.alarmReal, 'alarm', {
-          loop: true,
-          volume: 0.95,
-        });
+      // ---- Beat 3: the drill — a hard cut, then the same frame again without the others
+      const inDrill = p >= B.alarm && p < B.alone;
+      if (drill) drill.style.opacity = inDrill ? '1' : '0';
+      drillClip.update(range(p, B.alarm, B.alone), inDrill);
+      if (crossed(B.alarm)) {
         play(ASSETS.audio.scene.impact, null, { volume: 0.7 });
-        caption('تدريب طوارئ… الكل بيقف في صف ورا المعلمة.', 3200);
+        caption('(إنذار الطوارئ بيرن)', 3200);
         const ua = (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } }).userActivation;
-        if (!vibrated && 'vibrate' in navigator && (!ua || ua.hasBeenActive)) {
+        if (!vibrated && !isPassing() && 'vibrate' in navigator && (!ua || ua.hasBeenActive)) {
           vibrated = true;
-          try {
-            navigator.vibrate([200, 100, 200]);
-          } catch {
-            /* iOS: not supported */
-          }
+          navigator.vibrate([200, 100, 200]);
         }
       }
-      if (crossedBack(p, 0.3)) {
-        alarm?.stop(300);
-        alarm = null;
-      }
 
-      // ---- Beat 4: POV cut — silence. Only Mariam keeps her colour.
-      const pov = p >= 0.45 ? 1 : 0;
-      const gray = Math.max(pov, range(p, 0.8, 0.86));
-      // Keep fullscreen blur strictly on desktop tier 0 so mobile/tablet stays silky 60fps
-      const blurPx = tier === 0 ? (p < 0.6 ? 4 : 1.5) : 0;
-      const fx = pov ? `grayscale(${gray.toFixed(2)})${blurPx ? ` blur(${blurPx}px)` : ''} brightness(0.88)` : 'none';
-      if (worldFx.style.filter !== fx) worldFx.style.filter = fx;
-      const mGray = p >= 0.8 ? `grayscale(${range(p, 0.8, 0.86)})` : 'none';
-      mariam.style.filter = mGray;
-      if (hasEmpty) {
-        const after = p >= 0.45;
-        emptyRoom.style.opacity = after ? '1' : '0';
-        mariamAlone.style.opacity = after ? '1' : '0';
-        mariamAlone.style.filter = mGray;
-        mariam.style.opacity = after ? '0' : '1';
+      // ---- Beat 4: everyone has left. We hear the alarm the way she does: hardly at all.
+      const alone = p >= B.alone;
+      if (alone && !cutAt) cutAt = performance.now();
+      if (!alone) cutAt = 0;
+      aloneEl.style.opacity = alone ? '1' : '0';
+      if (alone !== wide && !isPassing()) {
+        // the frame opens up around the silence, so the calling lamp and Mariam are both in it
+        wide = alone;
+        letterbox.open(alone ? 1.9 : 2.39, 0.9);
       }
-      if (crossed(p, 0.45)) {
-        silence(150);
-        silenceOn = true;
-        caption('(صمت)', 2600);
-        muffled = play(ASSETS.audio.scene.muffled, null, {
-          channel: 'ambience',
-          loop: true,
-          volume: 0.5,
-          ignoreSilence: true,
-        });
-      }
-      if (crossedBack(p, 0.45)) {
-        restore(200);
-        silenceOn = false;
-        muffled?.stop(300);
-        muffled = null;
-      }
-      if (crossed(p, 0.6))
-        drone = play(ASSETS.audio.scene.drone, 'lowDrone', {
-          channel: 'ambience',
-          loop: true,
-          volume: 0.55,
-          ignoreSilence: true,
-        });
-      if (crossedBack(p, 0.6) || crossed(p, 0.8)) {
-        drone?.stop(p >= 0.8 ? 120 : 400);
-        drone = null;
-      }
-      if (crossed(p, 0.8)) {
-        muffled?.stop(120);
-        muffled = null;
-        play(ASSETS.audio.scene.shutterFreeze, 'titleHit', {
-          volume: 0.6,
-          ignoreSilence: true,
-        });
-      }
+      stage.classList.toggle('is-deaf', alone);
+      if (crossed(B.alone)) caption('(صمت)', 2600);
+      if (!isPassing()) muffle(alone ? 1 : 0, alone ? 420 : 250);
+      if (alone && p < B.freeze && !isPassing()) lens.show(world, aloneShot);
+      else lens.hide(aloneShot);
+      red.classList.toggle('is-on', p >= B.alarm && p < B.dark);
+      red.classList.toggle('is-lamp', alone);
 
-      // ---- Beat 5: dark + flashlight
-      const darkK = found ? 1 - range(p, 0.74, 0.8) : range(p, 0.6, 0.64);
-      gsap.set(dark, { opacity: p >= 0.6 && p < 0.8 ? darkK : 0 });
-      if (p >= 0.66 && p < 0.8 && !found && lastP < p && !isPassing()) startGate();
-      gsap.set(ring, { opacity: found && p >= 0.6 && p < 0.8 ? 1 : 0 });
+      room.set(p >= B.picture && p < B.alone);
+      alarm.set(p >= B.alarm && p < B.dark, 700);
+      hush.set(alone && p < B.freeze, p >= B.freeze ? 120 : 300);
+      drone.set(p >= B.dark && p < B.freeze, p >= B.freeze ? 120 : 400);
 
-      // ---- Beat 6: freeze frame (suppress duplicate subtitle pill while giant freeze line is on screen)
-      const fz = range(p, 0.8, 0.83);
-      gsap.set(freeze, { opacity: p >= 0.8 ? fz : 0 });
-      gsap.set(flash, {
-        opacity: p >= 0.8 && p < 0.815 ? 1 - range(p, 0.8, 0.815) : 0,
-      });
+      aimCamera(p);
+
+      // ---- Beat 5: the light goes out — find her with the torch
+      const darkK = found ? 1 - range(p, 0.74, B.freeze) : range(p, B.dark, B.dark + 0.04);
+      gsap.set(dark, { opacity: p >= B.dark && p < B.freeze ? darkK : 0 });
+      if (p >= B.gate && p < B.freeze && !found && lastP < p && !isPassing()) startGate();
+      if (p >= B.freeze || p < B.dark) dropGate();
+      gsap.set(ring, { opacity: found && p >= B.dark && p < B.freeze ? 1 : 0 });
+
+      // ---- Beat 6: freeze frame (the giant line replaces the subtitle)
+      if (crossed(B.freeze)) play(ASSETS.audio.scene.shutterFreeze, 'titleHit', { volume: 0.75, clear: true });
+      gsap.set(freeze, { opacity: p >= B.freeze ? range(p, B.freeze, B.freeze + 0.02) : 0 });
+      gsap.set(flash, { opacity: p >= B.freeze && p < B.freeze + 0.015 ? 1 - range(p, B.freeze, B.freeze + 0.015) : 0 });
       const ft = Math.round(range(p, 0.82, 0.88) * FREEZE_TEXT.length);
       freezeText.textContent = p >= 0.82 ? FREEZE_TEXT.slice(0, ft) : '';
       freezeText.classList.toggle('is-on', p >= 0.82 && ft > 0);
-      suppressSubtitles(p >= 0.82);
-      grain.set(p >= 0.8 ? 0.2 : 0.12);
-      if (crossed(p, 0.88) && !froze && !isPassing()) {
+      suppressSubtitles(p >= 0.82 && p < 1);
+      grain.set(p >= B.freeze ? 0.2 : 0.12);
+      if (crossed(0.9) && !froze && !isPassing()) {
         froze = true;
-        void pauseScroll(1600);
+        void pauseScroll(1400);
       }
+      if (tier === 0) dark.classList.toggle('is-soft', p >= B.dark);
 
       lastP = p;
     },
   };
 }
-
-let silenceOn = false;

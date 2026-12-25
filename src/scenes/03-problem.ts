@@ -1,57 +1,110 @@
 import { gsap } from 'gsap';
 import { Clip } from '../core/clip';
 import type { Scene } from '../core/scroll';
-import { range } from '../core/scroll';
+import { isPassing, range } from '../core/scroll';
 import { ASSETS, mediaVideo, stillOver } from '../core/assets';
-import { play, ScrubSound, type Handle } from '../core/audio';
-import { caption, narrate, paced, stopNarration } from '../core/subtitles';
-import { film, letterbox, ripple, timeline } from '../core/film-ui';
+import { bed, ClipSound, muffle } from '../core/audio';
+import { caption } from '../core/subtitles';
+import { film, letterbox, timeline } from '../core/film-ui';
+import { frame, Glow } from '../core/frame';
+import { lens, type LensShot } from '../core/lens';
+import { ear } from '../core/ear';
 import { signNarrator } from '../core/sign-narrator';
+import { voices } from '../content/narration';
 import { bellScene, doorScene, nurseScene } from './art';
 
+/**
+ * Three calls. In each clip `beats` are the moments the sound really leaves its source (a mouth opens, the
+ * clapper strikes), `from` is where it leaves from, `girl` is Mariam.
+ */
 const SHOTS = [
-  { key: 'nurse', art: nurseScene, video: ASSETS.problem.nurse, from: 0.08, to: 0.26, gray: 0.25, text: 'الممرضة بتنادي على مريم…' },
-  { key: 'bell', art: bellScene, video: ASSETS.problem.bell, from: 0.26, to: 0.44, gray: 0.55, text: 'الجرس بيرن…' },
-  { key: 'door', art: doorScene, video: ASSETS.problem.door, from: 0.44, to: 0.62, gray: 0.85, text: 'ماما بتنادي عليها…' },
+  {
+    key: 'nurse',
+    art: nurseScene,
+    video: ASSETS.problem.nurse,
+    sound: ASSETS.audio.scene.nurse,
+    from: 0.08,
+    to: 0.26,
+    grey: 0,
+    text: 'الممرضة: «مريم؟ يا مريم!»',
+    lens: { from: [0.79, 0.17], girl: [0.27, 0.36], bubble: 0.31, beats: [0.2, 0.45, 0.72, 1.4, 1.65, 1.92, 2.18] },
+  },
+  {
+    key: 'bell',
+    art: bellScene,
+    video: ASSETS.problem.bell,
+    sound: ASSETS.audio.scene.bell,
+    from: 0.26,
+    to: 0.44,
+    grey: 0.15,
+    text: '(جرس المدرسة بيرن)',
+    lens: { from: [0.115, 0.27], girl: [0.73, 0.5], bubble: 0.3, beats: [0, 0.27, 0.93, 1.65] },
+  },
+  {
+    key: 'door',
+    art: doorScene,
+    video: ASSETS.problem.door,
+    sound: ASSETS.audio.scene.door,
+    from: 0.44,
+    to: 0.62,
+    grey: 0.3,
+    text: 'ماما: «يا مريم!»',
+    lens: { from: [0.655, 0.17], girl: [0.25, 0.42], bubble: 0.31, beats: [0.05, 0.32, 0.62] },
+  },
 ] as const;
 
-const N03 = ['كل يوم… في أماكن كتير… العالم بيتكلم.', 'وفيه أطفال مش بيوصلهم الكلام.'];
+/** The same three calls again, as she hears them: quick, colourless, almost silent. */
+const ECHO = [0.632, 0.672, 0.712, 0.755] as const;
+const LONELY = 1; // the shot that stays: the empty courtyard
 
 export function problem(): Scene {
   let card: HTMLElement;
   let shots: HTMLElement[] = [];
   const videos: (HTMLVideoElement | null)[] = [null, null, null];
+  const stills: (HTMLImageElement | null)[] = [null, null, null];
   let finalLine: HTMLElement;
-  let drone: Handle | null = null;
-  let ward: Handle | null = null;
-  let lastP = 0;
-  let activeShot = -1;
-  let knock: number | undefined;
-  let narrated = false;
-  // each shot's own sound (the nurse calling, the bell, the knock) moves with the scroll, like its clip
-  const shotSounds = [ASSETS.audio.scene.nurse, ASSETS.audio.scene.bell, ASSETS.audio.scene.door].map((a) => new ScrubSound(a, { volume: 0.95 }));
-  const clips = [0, 1, 2].map((i) => new Clip(() => videos[i], shotSounds[i]));
+  let shade: HTMLElement;
+  let glow: Glow;
+  let shown = -1;
+  let echoing = -1;
+  const sounds = SHOTS.map((s) => new ClipSound(s.sound, 1.15));
+  const clips = SHOTS.map((_, i) => new Clip(() => videos[i], sounds[i]));
+  const ward = bed(ASSETS.audio.scene.hospital, null, { volume: 0.4 });
+  const drone = bed(ASSETS.audio.ambience.lowDrone, 'lowDrone', { volume: 0.3, clear: true });
 
-  const setShot = (i: number) => {
-    if (i === activeShot) return;
-    activeShot = i;
-    // hard cuts: no fades between shots
-    shots.forEach((s, k) => (s.style.visibility = k === i ? 'visible' : 'hidden'));
-    clearInterval(knock);
-    if (i >= 0) {
-      caption(SHOTS[i].text, 2600);
-      drone?.setVolume(0.25 + i * 0.25, 400);
+  const lensShots: LensShot[] = SHOTS.map((s, i) => ({
+    ...s.lens,
+    grey: s.grey,
+    picture: () => videos[i] ?? stills[i],
+    clock: () => videos[i]?.currentTime ?? 9,
+  }));
+
+  /** hard cuts: one shot on screen at a time */
+  const cutTo = (i: number) => {
+    if (i === shown) return;
+    shown = i;
+    shots.forEach((s, k) => (s.style.visibility = k === i ? 'inherit' : 'hidden'));
+    if (i < 0) return lensShots.forEach((l) => lens.hide(l));
+    const drawn = !!videos[i] && lens.show(shots[i], lensShots[i]);
+    shots[i].style.filter = drawn ? 'none' : `grayscale(${SHOTS[i].grey})`;
+  };
+
+  const echo = (i: number) => {
+    if (i === echoing) return;
+    if (echoing >= 0) {
+      videos[echoing]?.pause();
+      sounds[echoing].stop(120);
     }
-    if (i === 2) {
-      // knocks shown as visual ripples on the door
-      const door = shots[2].querySelector('#door') as SVGGElement | null;
-      const knockAt = () => {
-        const r = door?.getBoundingClientRect();
-        if (r) ripple(r.left + r.width * 0.45, r.top + r.height * 0.35, 2, '#f7e3b5');
-      };
-      knockAt();
-      knock = window.setInterval(knockAt, 1300);
-    }
+    echoing = i;
+    const v = videos[i];
+    if (i < 0 || !v) return;
+    v.currentTime = 0;
+    v.playbackRate = 1;
+    const t0 = performance.now();
+    void v.play().then(
+      () => echoing === i && sounds[i].start(() => v.currentTime),
+      () => echoing === i && sounds[i].start(() => (performance.now() - t0) / 1000),
+    );
   };
 
   return {
@@ -60,93 +113,78 @@ export function problem(): Scene {
     title: 'المشكلة',
     vh: 5.5,
     chapter: true,
+    sounds: [...SHOTS.map((s) => s.sound), ASSETS.audio.scene.hospital, ASSETS.audio.ambience.lowDrone],
+    voice: voices.problem(),
     build(stage) {
       stage.classList.add('pr');
       stage.innerHTML = `
+        <div class="film-frame">
+          ${SHOTS.map((s) => `<div class="pr-shot pr-shot--${s.key}">${s.art}</div>`).join('')}
+        </div>
+        <div class="pr-shade" aria-hidden="true"></div>
         <div class="pr-card"><p>قبلها بـ٣ شهور…</p></div>
-        ${SHOTS.map((s) => `<div class="pr-shot pr-shot--${s.key}">${s.art}</div>`).join('')}
         <div class="pr-final"><p>طب نعلّمهم إزاي يتصرفوا… من غير ما نحطّهم في الخطر؟</p></div>`;
       card = stage.querySelector('.pr-card')!;
       shots = [...stage.querySelectorAll<HTMLElement>('.pr-shot')];
       finalLine = stage.querySelector('.pr-final')!;
+      shade = stage.querySelector('.pr-shade')!;
+      glow = new Glow(stage, () => (shown < 0 ? null : (videos[shown] ?? stills[shown])));
       SHOTS.forEach((s, i) => {
-        const portraitKey = `${s.key}Portrait` as 'nursePortrait' | 'bellPortrait' | 'doorPortrait';
-        const landscapeKey = s.key as 'nurse' | 'bell' | 'door';
-        const isPortrait = matchMedia('(max-aspect-ratio: 1/1)').matches;
-        void stillOver(isPortrait ? ASSETS.stills[portraitKey] : ASSETS.stills[landscapeKey], shots[i], 'pr-still');
-        if (!isPortrait) void mediaVideo(s.video, shots[i], 'pr-video').then((v) => (videos[i] = v));
+        void stillOver(ASSETS.stills[s.key], shots[i], 'pr-still').then((img) => (stills[i] = img));
+        void mediaVideo(s.video, shots[i], 'pr-video').then((v) => (videos[i] = v));
       });
     },
+    preload: () => clips.forEach((c) => c.warm()),
     enter() {
-      letterbox.open(2.39);
+      letterbox.open(2);
       timeline.show(true);
-      shotSounds.forEach((s) => s.warm());
+      glow.on(true);
     },
     leave() {
-      ward?.stop(300);
-      ward = null;
-      drone?.stop(500);
-      drone = null;
-      setShot(-1);
-      shotSounds.forEach((s) => s.stop());
+      ward.set(false, 300);
+      drone.set(false, 500);
+      echo(-1);
+      cutTo(-1);
+      clips.forEach((c) => c.stop());
       film.scratches(false);
-      stopNarration();
       signNarrator.hide();
-      narrated = false;
+      ear.offer(false);
+      muffle(0, 700);
+      glow.on(false);
     },
     update(p) {
       // Flashback chapter card with an old-film burn.
-      const c = range(p, 0.005, 0.03) * (1 - range(p, 0.065, 0.085));
-      gsap.set(card, { opacity: c });
-      film.scratches(p < 0.085);
+      gsap.set(card, { opacity: range(p, 0.005, 0.03) * (1 - range(p, 0.065, 0.08)) });
+      film.scratches(p < 0.08);
 
-      // Montage
+      // ---- three calls
       const idx = SHOTS.findIndex((s) => p >= s.from && p < s.to);
-      setShot(idx);
+      const again = p >= ECHO[0] && p < ECHO[3] ? ECHO.findIndex((_, i) => p < ECHO[i + 1]) : -1;
+      const after = p >= ECHO[3];
+      if (idx >= 0 && idx !== shown) caption(SHOTS[idx].text, 2800);
+      if (!isPassing()) echo(again);
+      cutTo(idx >= 0 ? idx : again >= 0 ? again : after ? LONELY : -1);
       SHOTS.forEach((s, i) => {
         const k = range(p, s.from, s.to);
-        gsap.set(shots[i], { filter: `grayscale(${s.gray})`, scale: 1.02 + k * 0.06 });
-        if (videos[i]) clips[i].update(k, i === idx);
-        else shotSounds[i].update(k, i === idx);
+        if (!frame.whole) gsap.set(shots[i], { scale: 1.02 + (after ? 0.06 + range(p, ECHO[3], 1) * 0.05 : k * 0.05) });
+        else gsap.set(shots[i], { scale: 1 });
+        if (i !== again) clips[i].update(k, i === idx);
       });
+
+      // ---- and the same calls as they reach her
+      const deaf = p >= SHOTS[2].to && p < 0.97;
+      if (!isPassing() && !ear.held) muffle(deaf ? 1 : 0, deaf ? 160 : 600);
+      ear.offer(idx >= 0 && !isPassing());
       // the nurse's shot lives in a hospital: a heart monitor keeps time under her call
-      const inWard = idx === 0;
-      if (inWard && !ward) ward = play(ASSETS.audio.scene.hospital, null, { channel: 'ambience', loop: true, volume: 0.45 });
-      if (!inWard && ward) {
-        ward.stop(350);
-        ward = null;
-      }
-      if (lastP < 0.08 && p >= 0.08 && !drone) drone = play(ASSETS.audio.ambience.lowDrone, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.25 });
-      if (lastP >= 0.08 && p < 0.08) {
-        drone?.stop(400);
-        drone = null;
-      }
+      ward.set(idx === 0, 350);
+      drone.set(p >= 0.08 && p < 0.97, p >= 0.97 ? 1100 : 400);
 
-      // Narration over the fading memory of the last shot (never an empty black screen)
-      if (p >= 0.62) {
-        const mem = shots[2];
-        mem.style.visibility = 'visible';
-        gsap.set(mem, { opacity: 0.3 - range(p, 0.62, 0.97) * 0.14, filter: 'grayscale(1) brightness(0.62)', scale: 1.08 + range(p, 0.62, 1) * 0.04 });
-      } else gsap.set(shots[2], { opacity: 1 });
-      if (p >= 0.62 && !narrated) {
-        narrated = true;
-        void narrate(ASSETS.audio.narration.n03, ASSETS.subtitles.n03, paced(N03, 0.3));
-        signNarrator.play(ASSETS.signs.n03, { scrub: true });
-      }
-      if (p < 0.62 && narrated) {
-        narrated = false;
-        stopNarration();
-        signNarrator.hide();
-      }
-      signNarrator.progress(range(p, 0.62, 0.97));
-
-      // Final question
+      // ---- the question over the empty courtyard
+      gsap.set(shade, { opacity: range(p, 0.885, 0.925) * 0.72 });
       gsap.set(finalLine, { opacity: range(p, 0.9, 0.94) });
-      if (lastP < 0.97 && p >= 0.97) {
-        drone?.stop(1100); // the drone falls away
-        drone = null;
-      }
-      lastP = p;
+      if (after && !isPassing()) signNarrator.play(ASSETS.signs.n03, { scrub: true });
+      else signNarrator.hide();
+      signNarrator.progress(range(p, ECHO[3], 0.97));
     },
   };
 }

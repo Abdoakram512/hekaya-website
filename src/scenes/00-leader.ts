@@ -2,17 +2,23 @@ import { gsap } from 'gsap';
 import { getLenis } from '../core/lenis';
 import { audioRunning, play, unlock, type Handle } from '../core/audio';
 import { ASSETS } from '../core/assets';
-import { film } from '../core/film-ui';
+import { Dust } from '../core/dust';
+import { fontsReady } from '../core/fonts';
 import { setState } from '../core/state';
 import { isReduced } from '../core/motion';
 import { preloadCritical } from '../core/preload';
 
-const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥'];
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const COUNT = ['٣', '٢', '١'];
+const LINES = ['فيه حكايات بتتسمع…', 'وفيه حكايات بتتشاف.', 'جاهز تشوفها؟'];
+/** seconds the wave needs to become the word when everything is already here */
+const SHORTEST = 3;
+const BEAT = 760;
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
- * Scene 00 — not scroll-driven. A fixed overlay that runs before the film:
- * gate → academy-leader countdown → content warning → visitor name.
+ * Scene 00 — not scroll-driven. While the film loads, a sound wave of light turns, from right to left, into the
+ * word «حكاية»: how much of it can be read is how much has loaded. The same grains then count ٣ ٢ ١ and fall
+ * into a flat line, silence, where the film begins.
  */
 export function runLeader(): Promise<void> {
   const lenis = getLenis();
@@ -22,73 +28,203 @@ export function runLeader(): Promise<void> {
   const el = document.createElement('div');
   el.className = 'leader';
   el.innerHTML = `
-    <div class="leader__load">
-      <div class="ld-glow" aria-hidden="true"></div>
-      <h1 class="ld-logo" aria-label="حكاية">
-        <span class="ld-logo__ghost" aria-hidden="true">حكاية</span>
-        <span class="ld-logo__fill" aria-hidden="true">حكاية</span>
-      </h1>
-      <div class="ld-slot">
-        <div class="ld-progress">
-          <div class="ld-blocks" aria-hidden="true">${'<i></i>'.repeat(12)}</div>
-          <p class="ld-pct" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">٠٪</p>
-        </div>
-      </div>
-      <p class="ld-tease" aria-live="polite"></p>
-      <button type="button" class="ld-sound" aria-label="شغّل الصوت">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
-        <span>شغّل الصوت</span>
-      </button>
+    <canvas class="ld-dust" aria-hidden="true"></canvas>
+    <i class="ld-ring" aria-hidden="true"></i>
+    <h1 class="ld-word">حكاية</h1>
+    <div class="ld-below">
+      <p class="ld-line" aria-live="polite"></p>
+      <p class="ld-pct" role="progressbar" aria-label="تحميل الفيلم" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></p>
+      <form class="ld-gate" hidden novalidate>
+        <input id="visitor-name" name="visitor-name" maxlength="24" autocomplete="given-name" placeholder="اسمك… عشان نهديك التترات" aria-label="اسمك (اختياري)" />
+        <button type="submit" class="btn-gold leader__start">ابدأ الحكاية</button>
+        <p class="ld-hint">الأحسن بالصوت · الفيلم بيمشي لوحده، أو بالسكرول</p>
+      </form>
     </div>
-    <form class="leader__gate" hidden novalidate>
-      <input id="visitor-name" class="leader__inline-name" name="visitor-name" maxlength="24" autocomplete="given-name" placeholder="اسمك عشان نهديك التترات (اختياري)" aria-label="اسمك (اختياري)" />
-      <button type="submit" class="btn-gold leader__start">ابدأ الحكاية</button>
-      <p class="leader__hint">يُفضّل تشغيل الصوت · الفيلم يتحرك تلقائيًا أو بالسكرول</p>
-    </form>
-    <div class="leader__count" hidden>
-      <canvas class="leader__canvas" aria-hidden="true"></canvas>
-      <div class="leader__num" aria-live="polite"></div>
+    <button type="button" class="ld-sound">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+      <span>شغّل الصوت</span>
+    </button>
+    <div class="ld-count" aria-hidden="true">
+      <svg viewBox="0 0 100 100"><circle class="ld-count__rail" cx="50" cy="50" r="48"/><circle class="ld-count__hand" cx="50" cy="50" r="48" pathLength="1"/></svg>
+      <b></b>
     </div>
-    <div class="leader__warn" hidden>
-      <div class="rating">
-        <strong>تنبيه</strong>
-        <p>يحتوي هذا الفيلم على مشاهد صمت.</p>
-      </div>
-    </div>`;
+    <div class="ld-warn"><strong>تنبيه</strong><p>يحتوي هذا الفيلم على مشاهد صمت.</p></div>`;
   document.body.appendChild(el);
 
-  const $ = <T extends HTMLElement>(s: string) => el.querySelector(s) as T;
-  let stopLoaderSound: (ms?: number) => void = () => undefined;
+  const $ = <T extends Element = HTMLElement>(s: string) => el.querySelector(s) as T;
+  const word = $('.ld-word');
+  const gate = $<HTMLFormElement>('.ld-gate');
+  const dust = isReduced() ? null : Dust.make($<HTMLCanvasElement>('.ld-dust'));
+  el.classList.toggle('no-dust', !dust);
 
-  const ready = runLoader();
+  let bed: Handle[] = [];
+  let leaving = false;
+  let stage: 'load' | 'ready' | 'count' = 'load';
+
+  // turning the phone: the grains find the letters again
+  const refit = () => {
+    if (!dust) return;
+    dust.fit();
+    if (stage !== 'count') dust.word(word);
+  };
+  window.addEventListener('resize', refit);
+
+  // ---- sound, as early as the browser allows it
+  const soundBtn = $<HTMLButtonElement>('.ld-sound');
+  let soundOn = false;
+  const startSound = async (auto = false) => {
+    if (soundOn || leaving) return;
+    await unlock();
+    if (leaving || soundOn || (auto && !audioRunning())) return;
+    soundOn = true;
+    soundBtn.classList.add('is-on');
+    bed = [
+      play(ASSETS.audio.scene.drone, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.35 }),
+      play(ASSETS.audio.scene.wallClock, null, { channel: 'ambience', loop: true, volume: 0.25 }),
+    ];
+  };
+  const onFirstTap = () => void startSound();
+  for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(ev, onFirstTap, { once: true, passive: true });
+  soundBtn.addEventListener('click', onFirstTap);
+
+  // ---- one sentence at a time
+  const line = $('.ld-line');
+  let said = -1;
+  const say = (i: number) => {
+    if (i <= said) return;
+    said = i;
+    gsap.to(line, {
+      opacity: 0,
+      y: -6,
+      duration: line.textContent ? 0.22 : 0,
+      onComplete: () => {
+        line.textContent = LINES[i];
+        gsap.fromTo(line, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' });
+      },
+    });
+  };
+
+  // ---- the loading itself
+  const pct = $('.ld-pct');
+  const showPct = (k: number) => {
+    const v = Math.round(k * 100);
+    if (pct.getAttribute('aria-valuenow') === String(v) && pct.innerHTML) return;
+    pct.setAttribute('aria-valuenow', String(v));
+    bed[0]?.setVolume(0.3 + 0.45 * k, 200); // the room's hum grows with the word
+    pct.innerHTML = [...String(v)].map((d) => `<i>${'٠١٢٣٤٥٦٧٨٩'[+d]}</i>`).join('') + '<i>٪</i>';
+  };
+  const load = async () => {
+    let target = 0;
+    const files = preloadCritical((k) => (target = Math.max(target, k)), 7500).then(() => (target = 1));
+    await fontsReady;
+    dust?.word(word);
+    el.classList.add('is-lit');
+    void startSound(true);
+    say(0);
+    await new Promise<void>((done) => {
+      let k = 0;
+      let last = 0;
+      const tick = (now: number) => {
+        // a frame's time can be older than this moment: the first one only starts the clock
+        const dt = last ? Math.min(Math.max(now - last, 0), 60) / 1000 : 0;
+        last = now;
+        // it follows what has really arrived, but never faster than the eye enjoys
+        k = Math.min(target, 1, k + Math.min((target - k) * 5, 1 / (isReduced() ? 0.5 : SHORTEST)) * dt + (target >= 1 ? 0.02 * dt : 0));
+        if (target >= 1 && k > 0.998) k = 1;
+        showPct(k);
+        el.style.setProperty('--k', k.toFixed(4));
+        if (dust) {
+          dust.k = k;
+          dust.energy = 0.75 + 0.55 * Math.sin(Math.PI * Math.min(1, k * 1.15));
+        }
+        if (k > 0.52) say(1);
+        if (k >= 1) return done();
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await files;
+  };
+
+  /** held breath, then the word lights up and its ring of light crosses the room */
+  const reveal = async () => {
+    stage = 'ready';
+    gsap.to(pct, { opacity: 0, duration: 0.3 });
+    await wait(isReduced() ? 0 : 420);
+    if (soundOn) play(ASSETS.audio.scene.impact, 'titleHit', { volume: 0.65 });
+    el.classList.add('is-ready');
+    if (dust) {
+      gsap.fromTo(dust, { ring: 0 }, { ring: Math.hypot(innerWidth, innerHeight) * 0.75, duration: 1.7, ease: 'power2.out', onComplete: () => void (dust.ring = -1) });
+      gsap.to(dust, { alpha: 0.5, duration: 1.2, delay: 0.5 });
+    }
+    say(2);
+    await wait(isReduced() ? 0 : 520);
+    pct.hidden = true;
+    soundBtn.hidden = true;
+    gate.hidden = false;
+    gsap.fromTo(gate.children, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.7, stagger: 0.09, ease: 'power3.out', clearProps: 'transform' });
+    if (matchMedia('(pointer: fine)').matches) $<HTMLButtonElement>('.leader__start').focus({ preventScroll: true });
+  };
+
+  /** ٣ ٢ ١ — the word breaks up into each number, one beat each */
+  const countdown = async () => {
+    stage = 'count';
+    const num = $('.ld-count b');
+    const hand = $<SVGCircleElement>('.ld-count__hand');
+    el.classList.add('is-counting');
+    if (dust) dust.alpha = 1;
+    const size = Math.min(innerWidth, innerHeight) * 0.42;
+    for (const [i, n] of COUNT.entries()) {
+      play(ASSETS.audio.sfx.leaderTick, 'leaderTick', { volume: 0.75 });
+      if (dust) {
+        dust.sign(n, 'Reem Kufi', size);
+        gsap.to(dust, { k: 1, duration: 0.5, ease: 'power2.out' });
+      } else num.textContent = n;
+      gsap.fromTo(hand, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: BEAT / 1000, ease: 'none' });
+      gsap.fromTo('.ld-count svg', { scale: i ? 1 : 0.94 }, { scale: 1, duration: 0.4 });
+      await wait(BEAT);
+    }
+    num.textContent = '';
+    el.classList.remove('is-counting');
+  };
+
+  /** the wave the visitor saw at the start, with no sound in it */
+  const silence = async () => {
+    el.classList.add('is-silent');
+    if (dust) {
+      dust.flat();
+      gsap.to(dust, { k: 1, duration: 0.8, ease: 'power3.out' });
+      gsap.to(dust, { calm: 1, duration: 0.8 });
+    }
+    await wait(2300);
+  };
+
+  void load().then(reveal);
 
   return new Promise((resolve) => {
-    void ready.then(() => {
-      const gate = $<HTMLFormElement>('.leader__gate');
-      $('.ld-sound').hidden = true;
-      $('.ld-slot').appendChild(gate);
-      gate.hidden = false;
-      gsap.fromTo(gate, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' });
-      $<HTMLButtonElement>('.leader__start').focus({ preventScroll: true });
-    });
-    $<HTMLFormElement>('.leader__gate').addEventListener(
+    gate.addEventListener(
       'submit',
       async (e) => {
         e.preventDefault();
-        const nameVal = $<HTMLInputElement>('#visitor-name').value.trim();
-        setState({ visitorName: nameVal ? nameVal.slice(0, 24) : null });
+        const name = $<HTMLInputElement>('#visitor-name').value.trim();
+        setState({ visitorName: name ? name.slice(0, 24) : null });
+        (document.activeElement as HTMLElement | null)?.blur();
+        leaving = true;
         await unlock();
-        const projector = play(ASSETS.audio.sfx.projector, 'projector', { loop: true, volume: 0.55 });
-        film.scratches(true);
-        stopLoaderSound(450);
-        await fade($('.leader__load'), false);
-        await countdown(projector);
-        await warning();
-        film.scratches(false);
+        const projector = play(ASSETS.audio.sfx.projector, 'projector', { loop: true, volume: 0.45 });
+        bed.forEach((h) => h.stop(450));
+        el.classList.add('is-leaving');
+        await wait(320);
+        await countdown();
+        projector.stop(350);
+        await silence();
+        if (dust) gsap.to(dust, { alpha: 0, duration: 0.6 });
         gsap.to(el, {
           opacity: 0,
           duration: 0.75,
           onComplete: () => {
+            window.removeEventListener('resize', refit);
+            dust?.destroy();
             el.remove();
             document.body.classList.remove('is-locked');
             lenis.start();
@@ -100,171 +236,4 @@ export function runLeader(): Promise<void> {
       { once: true },
     );
   });
-
-  async function runLoader(): Promise<void> {
-    const load = $('.leader__load');
-    const pct = $('.ld-pct');
-    const blocks = [...el.querySelectorAll<HTMLElement>('.ld-blocks i')];
-    const tease = $('.ld-tease');
-    const lines = ['فيه حكايات بتتسمع…', 'وفيه حكايات بتتشاف.'];
-    const toAr = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
-    let target = 0;
-    let shown = 0;
-    let line = -1;
-    let bed: Handle[] = [];
-    let soundOn = false;
-    let litBefore = 0;
-    const soundBtn = $('.ld-sound');
-    let leaving = false;
-    const startSound = async (auto = false) => {
-      if (soundOn || !el.isConnected) return;
-      await unlock();
-      if (leaving || !el.isConnected) return;
-      if (auto && !audioRunning()) return;
-      soundOn = true;
-      soundBtn.classList.add('is-on');
-      bed = [
-        play(ASSETS.audio.scene.drone, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.35 }),
-        play(ASSETS.audio.scene.wallClock, null, { channel: 'ambience', loop: true, volume: 0.25 }),
-      ];
-    };
-    stopLoaderSound = (ms = 500) => {
-      leaving = true;
-      bed.forEach((h) => h.stop(ms));
-      bed = [];
-    };
-    const onFirstTap = () => void startSound();
-    for (const ev of ['pointerdown', 'click', 'keydown', 'touchstart'] as const)
-      window.addEventListener(ev, onFirstTap, { once: true, passive: true });
-    soundBtn.addEventListener('click', onFirstTap);
-    void startSound(true);
-    const say = (text: string) => {
-      gsap.to(tease, {
-        opacity: 0,
-        duration: 0.18,
-        onComplete: () => {
-          tease.textContent = text;
-          gsap.to(tease, { opacity: 1, duration: 0.32 });
-        },
-      });
-    };
-    const nextLine = () => {
-      if (line < lines.length - 1) say(lines[++line]);
-    };
-    nextLine();
-    const teaser = window.setInterval(nextLine, 1100);
-    let raf = 0;
-    const tick = () => {
-      shown += (target - shown) * 0.16;
-      if (target >= 1 && 1 - shown < 0.008) shown = 1;
-      const v = Math.round(shown * 100);
-      pct.textContent = `${toAr(v)}٪`;
-      pct.setAttribute('aria-valuenow', String(v));
-      load.style.setProperty('--k', shown.toFixed(4));
-      const lit = Math.round(shown * blocks.length);
-      blocks.forEach((b, i) => b.classList.toggle('on', i < lit));
-      if (soundOn && lit > litBefore) play(ASSETS.audio.scene.key, 'tick', { volume: 0.2 + (lit / blocks.length) * 0.18 });
-      litBefore = lit;
-      if (shown < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    const started = performance.now();
-    await preloadCritical((k) => (target = k), 7500);
-    target = 1;
-    // Fast, crisp reveal: just long enough for the poetic hook to land (~2.0s max artificial floor)
-    const minMs = isReduced() ? 400 : 2000;
-    await wait(Math.max(0, minMs - (performance.now() - started)));
-    while (shown < 1) await wait(30);
-    cancelAnimationFrame(raf);
-    clearInterval(teaser);
-    if (soundOn) play(ASSETS.audio.scene.impact, 'titleHit', { volume: 0.65 });
-    load.classList.add('is-ready');
-    say('جاهز تشوفها؟');
-    await gsap.to($('.ld-progress'), { opacity: 0, y: -6, duration: 0.35 });
-    $('.ld-progress').remove();
-  }
-
-  async function fade(node: HTMLElement, show: boolean) {
-    if (show) {
-      node.hidden = false;
-      await gsap.fromTo(node, { opacity: 0 }, { opacity: 1, duration: 0.45 });
-    } else {
-      await gsap.to(node, { opacity: 0, duration: 0.35 });
-      node.hidden = true;
-    }
-  }
-
-  async function countdown(projector: Handle) {
-    const box = $('.leader__count');
-    const num = $('.leader__num');
-    const canvas = $<HTMLCanvasElement>('.leader__canvas');
-    box.hidden = false;
-    const size = Math.min(innerWidth, innerHeight) * 0.72;
-    canvas.width = canvas.height = size * devicePixelRatio;
-    canvas.style.width = canvas.style.height = `${size}px`;
-    const g = canvas.getContext('2d')!;
-    g.scale(devicePixelRatio, devicePixelRatio);
-
-    // Crisp 3-2-1 academy leader (1.8s total — punchy cinema feel without boredom)
-    for (let n = 3; n >= 1; n--) {
-      num.textContent = AR_DIGITS[n];
-      play(ASSETS.audio.sfx.leaderTick, 'leaderTick', { volume: 0.75 });
-      if (isReduced()) {
-        gsap.fromTo(num, { opacity: 0 }, { opacity: 1, duration: 0.2 });
-        await wait(450);
-        continue;
-      }
-      await new Promise<void>((res) => {
-        const start = performance.now();
-        const frame = (t: number) => {
-          const k = Math.min(1, (t - start) / 600);
-          drawLeader(g, size, k);
-          if (k < 1) requestAnimationFrame(frame);
-          else res();
-        };
-        requestAnimationFrame(frame);
-      });
-    }
-    num.textContent = '';
-    box.style.background = '#fff';
-    await wait(55);
-    box.style.background = '#000';
-    projector.stop(500);
-    await wait(180);
-    box.hidden = true;
-  }
-
-  async function warning() {
-    const w = $('.leader__warn');
-    await fade(w, true);
-    await wait(1600);
-    await fade(w, false);
-  }
-}
-
-function drawLeader(g: CanvasRenderingContext2D, s: number, k: number) {
-  const c = s / 2;
-  g.clearRect(0, 0, s, s);
-  g.fillStyle = '#7d7a76';
-  g.fillRect(0, 0, s, s);
-  // swept part darker
-  g.fillStyle = '#5c5955';
-  g.beginPath();
-  g.moveTo(c, c);
-  g.arc(c, c, s, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
-  g.closePath();
-  g.fill();
-  g.strokeStyle = '#efeae1';
-  g.lineWidth = 3;
-  [0.42, 0.36].forEach((r) => {
-    g.beginPath();
-    g.arc(c, c, s * r, 0, Math.PI * 2);
-    g.stroke();
-  });
-  g.beginPath();
-  g.moveTo(0, c);
-  g.lineTo(s, c);
-  g.moveTo(c, 0);
-  g.lineTo(c, s);
-  g.stroke();
 }

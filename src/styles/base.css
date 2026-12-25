@@ -115,7 +115,8 @@ canvas {
   pointer-events: none;
 }
 .ph-tag {
-  font: 14px/1.4 var(--font-mono);
+  font: 14px/1.4 var(--font-body);
+  font-variant-numeric: tabular-nums;
   direction: ltr;
   color: var(--gold-soft);
   background: rgba(21, 19, 31, 0.78);
@@ -138,7 +139,8 @@ canvas {
 }
 .ph-box small {
   display: block;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   direction: ltr;
   opacity: 0.7;
   margin-top: 4px;
@@ -216,4 +218,23 @@ body,
 }
 .q-min .grain {
   display: none;
+}
+
+/* ===== Symbols (core/icons.ts) ===== */
+.ic {
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  vertical-align: -0.1em;
+  fill: currentColor;
+}
+.ic--line {
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.24em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

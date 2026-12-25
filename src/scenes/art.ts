@@ -27,12 +27,12 @@ export const classroomBg = svg(`
   <rect y="640" width="1600" height="22" fill="#d9b98a"/>
   <!-- board -->
   <rect x="470" y="120" width="660" height="330" rx="14" fill="#3f6b57" stroke="#8c6a3e" stroke-width="16"/>
-  <text x="800" y="230" text-anchor="middle" font-family="Aref Ruqaa, serif" font-size="58" fill="#e8f3ec">الحصة الثالثة</text>
-  <text x="800" y="320" text-anchor="middle" font-family="IBM Plex Sans Arabic, sans-serif" font-size="40" fill="#cfe5d8">نرسم حيوان من المكعبات</text>
+  <text x="800" y="230" text-anchor="middle" font-family="Reem Kufi" font-weight="700" font-size="58" fill="#e8f3ec">الحصة الثالثة</text>
+  <text x="800" y="320" text-anchor="middle" font-family="IBM Plex Sans Arabic" font-size="40" fill="#cfe5d8">نرسم حيوان من المكعبات</text>
   <!-- visual schedule -->
   <g transform="translate(1210 150)">
     <rect width="240" height="300" rx="16" fill="#fff" stroke="#e0c99a" stroke-width="6"/>
-    <text x="120" y="48" text-anchor="middle" font-family="IBM Plex Sans Arabic, sans-serif" font-size="26" fill="#6b4f2a">جدول اليوم</text>
+    <text x="120" y="48" text-anchor="middle" font-family="IBM Plex Sans Arabic" font-size="26" fill="#6b4f2a">جدول اليوم</text>
     <rect x="30" y="74" width="180" height="56" rx="10" fill="#fde7b5"/><circle cx="66" cy="102" r="16" fill="#e0403a"/>
     <rect x="30" y="144" width="180" height="56" rx="10" fill="#d9ecff"/><rect x="52" y="160" width="28" height="28" rx="4" fill="#4f7fd1"/>
     <rect x="30" y="214" width="180" height="56" rx="10" fill="#e1f5ee"/><circle cx="66" cy="242" r="16" fill="#1d9e75"/>
@@ -52,7 +52,7 @@ export const classroomBg = svg(`
   <g transform="translate(60 470)">
     <rect width="180" height="190" fill="#c58b55"/><circle cx="150" cy="100" r="8" fill="#6b4f2a"/>
     <rect x="20" y="-60" width="140" height="44" rx="6" fill="#1d9e75"/>
-    <text x="90" y="-29" text-anchor="middle" font-family="IBM Plex Sans Arabic, sans-serif" font-size="26" fill="#fff">خروج</text>
+    <text x="90" y="-29" text-anchor="middle" font-family="IBM Plex Sans Arabic" font-size="26" fill="#fff">خروج</text>
   </g>
   <!-- wall clock -->
   <g transform="translate(1500 90)"><circle r="40" fill="#fff" stroke="#6b4f2a" stroke-width="6"/><line x1="0" y1="0" x2="0" y2="-24" stroke="#2b2230" stroke-width="4"/><line x1="0" y1="0" x2="20" y2="8" stroke="#2b2230" stroke-width="4"/></g>

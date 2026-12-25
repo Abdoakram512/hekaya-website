@@ -2,13 +2,12 @@ import { gsap } from 'gsap';
 import type { Scene } from '../core/scroll';
 import { range } from '../core/scroll';
 import { ASSETS } from '../core/assets';
-import { play, type Handle } from '../core/audio';
+import { bed, play } from '../core/audio';
 import { setView, type View } from '../core/three-stage';
 import { letterbox } from '../core/film-ui';
-import { narrate, paced, stopNarration } from '../core/subtitles';
+import { isPassing } from '../core/scroll';
+import { voices } from '../content/narration';
 import { signNarrator } from '../core/sign-narrator';
-
-const N04 = ['الإجابة كانت حكاية.', 'حكاية يدخلها الطفل… ويعيشها.'];
 
 export function device(): Scene {
   let view: View | null = null;
@@ -19,8 +18,8 @@ export function device(): Scene {
   let blackout: HTMLElement;
   let progress = 0;
   let lastP = 0;
-  let narrated = false;
-  let hum: Handle | null = null;
+  let signed = false;
+  const hum = bed(ASSETS.audio.scene.deviceHum, 'lowDrone', { volume: 0.05 });
 
   function ensure3D(stage: HTMLElement): Promise<void> {
     if (view) return Promise.resolve();
@@ -40,6 +39,8 @@ export function device(): Scene {
     title: 'الجهاز',
     vh: 4.2,
     chapter: true,
+    sounds: [ASSETS.audio.sfx.lowSwell, ASSETS.audio.scene.whoosh, ASSETS.audio.scene.deviceHum, ASSETS.audio.scene.headsetSeal],
+    voice: voices.device(),
     build(stage) {
       stage.classList.add('dev3d');
       stage.innerHTML = `
@@ -66,11 +67,9 @@ export function device(): Scene {
     leave(dir) {
       isActive = false;
       if (dir < 0) setView(null);
-      hum?.stop(300);
-      hum = null;
-      stopNarration();
+      hum.set(false, 300);
       signNarrator.hide();
-      narrated = false;
+      signed = false;
     },
     update(p) {
       progress = p;
@@ -84,17 +83,11 @@ export function device(): Scene {
         play(ASSETS.audio.sfx.lowSwell, 'lowSwell', { volume: 0.85 });
         play(ASSETS.audio.scene.whoosh, null, { volume: 0.65 });
       }
-      if (p >= 0.05 && p < 0.95 && !hum) hum = play(ASSETS.audio.scene.deviceHum, 'lowDrone', { channel: 'ambience', loop: true, volume: 0.05 });
-      if ((p < 0.05 || p >= 0.95) && hum) {
-        hum.stop(p >= 0.95 ? 120 : 400);
-        hum = null;
-      }
-      // Instant volume update (fadeMs = 0) instead of spawning 60 Howler fades/sec
-      hum?.setVolume((0.05 + range(p, 0.05, 0.9) * 0.25) * 0.55, 0);
+      hum.set(p >= 0.05 && p < 0.95, p >= 0.95 ? 120 : 400);
+      hum.volume((0.05 + range(p, 0.05, 0.9) * 0.25) * 0.55, 60);
       if (lastP < 0.7 && p >= 0.7) play(ASSETS.audio.scene.whoosh, null, { volume: 0.45 });
-      if (p >= 0.14 && !narrated) {
-        narrated = true;
-        void narrate(ASSETS.audio.narration.n04, ASSETS.subtitles.n04, paced(N04, 0.2));
+      if (p >= 0.14 && !signed && !isPassing()) {
+        signed = true;
         signNarrator.play(ASSETS.signs.n04, { scrub: true });
       }
       signNarrator.progress(range(p, 0.14, 0.55));

@@ -2,6 +2,8 @@ import { gsap } from 'gsap';
 import { tier } from './quality';
 import { onVelocity, scrollToScene } from './lenis';
 import { setMuted } from './audio';
+import { frame } from './frame';
+import { icon } from './icons';
 import { setState, state } from './state';
 import { toggleReducedMotion, isReduced } from './motion';
 
@@ -19,7 +21,8 @@ export const letterbox = {
   open(ratio = 2.39, dur = 1.2) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const target = Math.max(0, (vh - vw / ratio) / 2);
+    // phones show the whole picture: no bars over it
+    const target = frame.whole ? 0 : Math.max(0, (vh - vw / ratio) / 2);
     gsap.to(lb, {
       h: Math.min(target, vh * 0.16),
       duration: isReduced() ? 0 : dur,
@@ -110,7 +113,7 @@ export const film = {
 export function initVhs(): void {
   const el = document.createElement('div');
   el.className = 'vhs';
-  el.innerHTML = '<div class="vhs__label">◀◀ REW</div>';
+  el.innerHTML = `<div class="vhs__label">${icon.rewind} REW</div>`;
   document.body.appendChild(el);
   let off: number | undefined;
   onVelocity((v) => {
@@ -150,7 +153,7 @@ export function initTimeline(): void {
       <div class="timeline__fill"></div>
       <div class="timeline__head"></div>
     </div>
-    <button type="button" class="timeline__chapters-btn" aria-expanded="false" aria-label="قائمة الفصول">الفصول ☰</button>
+    <button type="button" class="timeline__chapters-btn" aria-expanded="false" aria-label="قائمة الفصول">الفصول ${icon.menu}</button>
     <div class="timeline__drawer" hidden role="dialog" aria-label="فصول الفيلم"></div>`;
   document.body.appendChild(root);
   tl = {
@@ -295,7 +298,7 @@ export function initStickerToast(): void {
   let hideTimer = 0;
   onStickerAdded((id, count) => {
     const label = STICKER_TOAST_NAMES[id] ?? id;
-    toast.innerHTML = `<span class="sticker-toast__star" aria-hidden="true">✦</span><span>ملصق جديد: <b>${label}</b></span><em>${toArNum(count)} / ٨</em>`;
+    toast.innerHTML = `<span class="sticker-toast__star" aria-hidden="true">${icon.star}</span><span>ملصق جديد: <b>${label}</b></span><em>${toArNum(count)} / ٨</em>`;
     toast.classList.add('is-on');
     play(ASSETS.audio.scene.stickerWood, 'chime', { volume: 0.65 });
     clearTimeout(hideTimer);

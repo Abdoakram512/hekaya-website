@@ -1,4 +1,6 @@
-import { setLeaving } from './audio';
+import { dropCaption } from './subtitles';
+import { setLeaving, warmSounds } from './audio';
+import type { Voice } from './voice';
 import { getLenis } from './lenis';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { setState } from './state';
@@ -17,6 +19,10 @@ export interface Scene {
   enter?(dir: number): void;
   leave?(dir: number): void;
   preload?(): Promise<void> | void;
+  /** the narrator's lines in this scene, each tied to a point of its progress */
+  voice?: Voice;
+  /** sounds this scene fires on exact frames: decoded before it arrives */
+  sounds?: readonly string[];
   /** progress points (0..1) the scroll settles on when it stops close to one */
   snap?: { points: number[]; window?: number };
 }
@@ -26,8 +32,12 @@ let passing = false;
 let jumping = false;
 /** while a scene jump glides past scenes, they don't stop it (no gates, no clips, no narration) */
 export const setJumping = (on: boolean): void => {
+  const landed = jumping && !on;
   jumping = on;
+  if (landed) resync();
 };
+/** after a jump nothing scrolls any more, so the scene it landed on is told where it stands */
+let resync: () => void = () => undefined;
 export const isPassing = (): boolean => passing || jumping;
 
 export class SceneManager {
@@ -56,25 +66,42 @@ export class SceneManager {
       scene.build(stage, section);
     }
 
+    const ready = (scene: Scene) => {
+      if (scene.sounds) warmSounds(scene.sounds);
+      scene.voice?.warm();
+      void scene.preload?.();
+    };
+    const triggers: ScrollTrigger[] = [];
+    resync = () => {
+      const i = triggers.findIndex((t) => t.isActive);
+      if (i < 0) return;
+      this.scenes[i].update?.(triggers[i].progress, 1);
+      this.scenes[i].voice?.update(triggers[i].progress, 1);
+    };
+
     this.scenes.forEach((scene, i) => {
       const section = document.getElementById(`scene-${scene.id}`)!;
       const next = this.scenes[i + 1];
-      ScrollTrigger.create({
+      triggers[i] = ScrollTrigger.create({
         trigger: section,
         start: 'top top',
         end: 'bottom bottom',
         onUpdate: (self) => {
           passing = !self.isActive;
           scene.update?.(self.progress, self.direction);
+          scene.voice?.update(self.progress, self.direction);
           passing = false;
         },
         onToggle: (self) => {
           if (self.isActive) {
             setState({ currentScene: scene.id });
+            if (!jumping) ready(scene); // usually already done on the way here
             scene.enter?.(self.direction);
           } else {
             setLeaving(self.direction);
             try {
+              scene.voice?.leave();
+              dropCaption();
               scene.leave?.(self.direction);
             } finally {
               setLeaving(0);
@@ -82,13 +109,13 @@ export class SceneManager {
           }
         },
       });
-      // Lazy-load the next scene's heavy assets halfway through this one.
-      if (next?.preload) {
+      // The next scene's sounds, voice and heavy assets load while this one starts.
+      if (next) {
         ScrollTrigger.create({
           trigger: section,
-          start: 'center bottom',
+          start: 'top+=60% bottom',
           once: true,
-          onEnter: () => void next.preload!(),
+          onEnter: () => !jumping && ready(next),
         });
       }
     });
