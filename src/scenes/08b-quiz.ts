@@ -5,23 +5,10 @@ import { ASSETS, exists, setVideoSrc, url } from '../core/assets';
 import { play } from '../core/audio';
 import { letterbox, ripple } from '../core/film-ui';
 import { holdAutoPlay } from '../core/autoplay';
-import { addSticker, onStateChange, state } from '../core/state';
 import { quiz } from '../content/situations';
-import { icon } from '../core/icons';
 
 const ar = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
 const OPTIONS = ['a', 'b', 'c'] as const;
-
-const STICKER_META: Record<string, { label: string; icon: string }> = {
-  'vr-adam': { label: 'آدم بيلوّن', icon: icon.crayon },
-  'vr-schedule': { label: 'الجدول البصري', icon: icon.schedule },
-  'vr-teacher': { label: 'المعلمة والباب', icon: icon.door },
-  'session-recorded': { label: 'جلسة مسجّلة', icon: icon.chart },
-  'visual-alert': { label: 'التنبيه البصري', icon: icon.alarm },
-  'sign-1': { label: 'تحدّي: المساعدة', icon: icon.hand },
-  'sign-2': { label: 'تحدّي: الفهم', icon: icon.bulb },
-  'sign-3': { label: 'تحدّي: اللعب', icon: icon.blocks },
-};
 
 /**
  * Fallback Visual Situations Quiz used automatically until real ESL sign clips
@@ -64,16 +51,13 @@ export function signQuiz(): Scene {
   let lead: HTMLElement;
   let deck: HTMLElement;
   let dotsWrap: HTMLElement;
-  let result: HTMLElement;
-  let shelf: HTMLElement;
-  let shelfCount: HTMLElement;
-  let activeStep = 0; // 0..2 = questions, 3 = stickers showcase
+  let activeStep = 0;
   const answered = new Set<number>();
   let right = 0;
   let hasRealSigns = false;
 
   const setStep = (idx: number) => {
-    activeStep = Math.max(0, Math.min(3, idx));
+    activeStep = Math.max(0, Math.min(VISUAL_QUIZ.length - 1, idx));
     deck.querySelectorAll<HTMLElement>('.qz-slide').forEach((s, i) => {
       s.classList.toggle('is-active', i === activeStep);
       s.hidden = i !== activeStep;
@@ -82,23 +66,6 @@ export function signQuiz(): Scene {
       const on = i === activeStep;
       b.classList.toggle('is-active', on);
       b.setAttribute('aria-current', on ? 'step' : 'false');
-    });
-  };
-
-  const renderShelf = () => {
-    shelf.innerHTML = '';
-    shelfCount.textContent = `${ar(state.collectedStickers.length)} / ٨`;
-    if (!state.collectedStickers.length) {
-      shelf.innerHTML = '<p class="shelf__empty">لسه ما جمعتش ملصقات… جاوب الأسئلة أو ارجع جوه الواقع الافتراضي ودوّر.</p>';
-      return;
-    }
-    state.collectedStickers.forEach((id, i) => {
-      const meta = STICKER_META[id] ?? { label: id, icon: icon.star };
-      const s = document.createElement('span');
-      s.className = 'sticker';
-      s.style.setProperty('--r', `${((i * 37) % 10) - 5}deg`);
-      s.innerHTML = `<i class="sticker__ico" aria-hidden="true">${meta.icon}</i><span>${meta.label}</span>`;
-      shelf.appendChild(s);
     });
   };
 
@@ -115,13 +82,12 @@ export function signQuiz(): Scene {
           <header class="qz-head">
             <div>
               <h2>اختبر ملاحظتك البصرية</h2>
-              <p class="qz-lead">اختار الصورة الصح في كل موقف عشان تكمّل ملصقاتك.</p>
+              <p class="qz-lead">اختار الصورة الصح في كل موقف.</p>
             </div>
             <div class="qz-steps" role="tablist" aria-label="خطوات الاختبار">
               <button type="button" class="qz-step-btn is-active" data-step="0">١</button>
               <button type="button" class="qz-step-btn" data-step="1">٢</button>
               <button type="button" class="qz-step-btn" data-step="2">٣</button>
-              <button type="button" class="qz-step-btn qz-step-btn--shelf" data-step="3">ملصقاتك</button>
             </div>
           </header>
           <div class="qz-deck">
@@ -144,16 +110,6 @@ export function signQuiz(): Scene {
                 <p class="qz-feedback" role="status"></p>
               </div>`,
             ).join('')}
-            <div class="qz-slide qz-shelf-slide" hidden>
-              <div class="shelf">
-                <div class="shelf__head">
-                  <p class="shelf__title">لوحة ملصقاتك من الحكاية</p>
-                  <span class="shelf__count">٠ / ٨</span>
-                </div>
-                <div class="shelf__row"></div>
-                <p class="qz-result"></p>
-              </div>
-            </div>
           </div>
         </div>`;
 
@@ -162,9 +118,6 @@ export function signQuiz(): Scene {
       lead = stage.querySelector('.qz-lead')!;
       deck = stage.querySelector('.qz-deck')!;
       dotsWrap = stage.querySelector('.qz-steps')!;
-      result = stage.querySelector('.qz-result')!;
-      shelf = stage.querySelector('.shelf__row')!;
-      shelfCount = stage.querySelector('.shelf__count')!;
 
       dotsWrap.querySelectorAll<HTMLButtonElement>('.qz-step-btn').forEach((b) =>
         b.addEventListener('click', () => {
@@ -208,7 +161,7 @@ export function signQuiz(): Scene {
             if (o === correctOpt) {
               right++;
               fb.textContent = 'برافو عليك! إجابة صح.';
-              addSticker(`sign-${qn}`);
+              play(ASSETS.audio.scene.woodTap, 'chime', { volume: 0.65 });
               const r = btn.getBoundingClientRect();
               ripple(r.left + r.width / 2, r.top + r.height / 2, 3);
             } else {
@@ -218,25 +171,21 @@ export function signQuiz(): Scene {
                 : `التصرف البصري الصح هو اللي متعلّم بالدهبي.`;
               play(ASSETS.audio.scene.uiSelect, 'click', { volume: 0.45 });
             }
-            if (answered.size === quiz.length) {
-              result.textContent = hasRealSigns
-                ? `اتعلّمت ${ar(quiz.length)} إشارات بلغة الإشارة المصرية${right === quiz.length ? '، وجاوبت كله صح!' : '.'}`
-                : `خلصت التحدّي البصري (${ar(right)} من ${ar(quiz.length)}) — شوف ملصقاتك!`;
-            }
-            // Smoothly advance to the next card or the stickers board after a quick beat
+            // after a quick beat: the next card, or the result once every card is answered
             window.setTimeout(() => {
-              if (activeStep === qn - 1) setStep(qn);
+              if (activeStep !== qn - 1) return;
+              if (answered.size < quiz.length) return setStep(qn);
+              fb.classList.add('is-result');
+              fb.textContent = hasRealSigns
+                ? `اتعلّمت ${ar(quiz.length)} إشارات بلغة الإشارة المصرية${right === quiz.length ? '، وجاوبت كله صح!' : '.'}`
+                : `خلصت الاختبار: ${ar(right)} من ${ar(quiz.length)} صح${right === quiz.length ? '… عينك شايفة كل حاجة!' : '.'}`;
             }, 1350);
           });
         });
       });
-
-      renderShelf();
-      onStateChange(renderShelf);
     },
     enter() {
       letterbox.close(0.6);
-      renderShelf();
     },
     update(p) {
       gsap.set(box, { opacity: range(p, 0.02, 0.12), y: (1 - range(p, 0.02, 0.12)) * 18 });

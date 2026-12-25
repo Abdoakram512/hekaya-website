@@ -128,9 +128,7 @@ export function initVhs(): void {
 
 // ---------------------------------------------------------------- timeline bar
 import { TOTAL_RUNTIME } from './autoplay';
-import { onStateChange, onStickerAdded } from './state';
-import { play } from './audio';
-import { ASSETS } from './assets';
+import { onStateChange } from './state';
 
 const RUNTIME = TOTAL_RUNTIME;
 let tl: {
@@ -276,36 +274,6 @@ export function initControls(): void {
   document.body.appendChild(wrap);
 }
 
-// ---------------------------------------------------------------- sticker collector toast
-const STICKER_TOAST_NAMES: Record<string, string> = {
-  'vr-adam': 'آدم بيلوّن',
-  'vr-schedule': 'الجدول البصري',
-  'vr-teacher': 'المعلمة والباب',
-  'session-recorded': 'جلسة مسجّلة',
-  'visual-alert': 'التنبيه البصري',
-  'sign-1': 'إشارة: ساعدني',
-  'sign-2': 'إشارة: مش فاهم',
-  'sign-3': 'إشارة: عايز ألعب',
-};
-const toArNum = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
-
-export function initStickerToast(): void {
-  const toast = document.createElement('div');
-  toast.className = 'sticker-toast';
-  toast.setAttribute('role', 'status');
-  toast.setAttribute('aria-live', 'polite');
-  document.body.appendChild(toast);
-  let hideTimer = 0;
-  onStickerAdded((id, count) => {
-    const label = STICKER_TOAST_NAMES[id] ?? id;
-    toast.innerHTML = `<span class="sticker-toast__star" aria-hidden="true">${icon.star}</span><span>ملصق جديد: <b>${label}</b></span><em>${toArNum(count)} / ٨</em>`;
-    toast.classList.add('is-on');
-    play(ASSETS.audio.scene.stickerWood, 'chime', { volume: 0.65 });
-    clearTimeout(hideTimer);
-    hideTimer = window.setTimeout(() => toast.classList.remove('is-on'), 3200);
-  });
-}
-
 // ---------------------------------------------------------------- ripples: sound you can see
 export function initRipples(): void {
   window.addEventListener('pointerdown', (e) => ripple(e.clientX, e.clientY));
@@ -341,8 +309,8 @@ export const clock = {
   },
   /** returns true when the displayed second changed */
   set(seconds: number): boolean {
-    const s = Math.floor(seconds);
-    const txt = `10:42:<b>${String(s).padStart(2, '0')}</b>`;
+    const s = String(Math.floor(seconds)).padStart(2, '0');
+    const txt = `١٠:٤٢:<b>${s.replace(/\d/g, (d) => `<i>${'٠١٢٣٤٥٦٧٨٩'[+d]}</i>`)}</b>`;
     if (clockEl.innerHTML === txt) return false;
     clockEl.innerHTML = txt;
     return true;

@@ -7,7 +7,6 @@ import { setView } from '../core/three-stage';
 import { letterbox, ripple } from '../core/film-ui';
 import { caption } from '../core/subtitles';
 import { voices } from '../content/narration';
-import { addSticker } from '../core/state';
 import { holdAutoPlay } from '../core/autoplay';
 import type { VrController, VrHotspot } from './05-inside-vr-3d';
 
@@ -54,7 +53,7 @@ export function insideVr(): Scene {
   function markFound(h: VrHotspot) {
     if (h.found) return;
     h.found = true;
-    addSticker(`vr-${h.id}`);
+    play(ASSETS.audio.scene.woodTap, 'chime', { volume: 0.65 });
     ripple(innerWidth / 2, innerHeight / 2, 2);
     counter.textContent = `شفت ${toAr(foundCount())} من ${toAr(hotspots.length)}`;
     caption(h.text, 2800);
@@ -164,7 +163,7 @@ export function insideVr(): Scene {
     title: 'جوه الواقع الافتراضي',
     vh: 5,
     chapter: true,
-    sounds: [ASSETS.audio.scene.vrMuffled, ASSETS.audio.scene.whoosh, ASSETS.audio.scene.stickerWood],
+    sounds: [ASSETS.audio.scene.vrMuffled, ASSETS.audio.scene.whoosh, ASSETS.audio.scene.woodTap],
     voice: voices.inside(),
     build(s) {
       stage = s;

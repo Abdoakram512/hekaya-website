@@ -27,7 +27,6 @@ export function initDebug(): void {
         `scroll   ${((scrollY / max) * 100).toFixed(1)}%`,
         `velocity ${getVelocity().toFixed(2)}`,
         `fps      ${fps}`,
-        `stickers ${state.collectedStickers.length}`,
       ].join('\n');
     }
     requestAnimationFrame(loop);

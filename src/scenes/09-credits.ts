@@ -9,7 +9,6 @@ import { signNarrator } from '../core/sign-narrator';
 import { voices } from '../content/narration';
 import { silenceVoices } from '../core/voice';
 import { scrollToScene } from '../core/lenis';
-import { setState } from '../core/state';
 import { credits, developers } from '../content/credits';
 
 const ar = (n: number) => String(n).padStart(2, '0').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
@@ -189,7 +188,6 @@ export function postCredits(): Scene {
       stage.querySelector('.pc-again')!.addEventListener('click', () => {
         stopAll(500);
         silenceVoices();
-        setState({ collectedStickers: [] });
         scrollToScene('01');
       });
       const toast = stage.querySelector<HTMLElement>('.pc-toast')!;

@@ -17,7 +17,7 @@ import { initLenis } from './core/lenis';
 import { initFrame } from './core/frame';
 import { initEar } from './core/ear';
 import { initMotion } from './core/motion';
-import { initClock, initControls, initGrain, initLetterbox, initRipples, initStickerToast, initTimeline, initVhs } from './core/film-ui';
+import { initClock, initControls, initGrain, initLetterbox, initRipples, initTimeline, initVhs } from './core/film-ui';
 import { initSubtitles } from './core/subtitles';
 import { initSignNarrator } from './core/sign-narrator';
 import { initDebug } from './core/debug';
@@ -53,7 +53,6 @@ initSubtitles();
 initEar();
 initSignNarrator();
 initControls();
-initStickerToast();
 initRipples();
 initClock();
 initDebug();
@@ -96,7 +95,7 @@ setTimeout(() => {
     ASSETS.audio.scene.filmBurn,
     ASSETS.audio.scene.shutterFreeze,
     ASSETS.audio.scene.headsetSeal,
-    ASSETS.audio.scene.stickerWood,
+    ASSETS.audio.scene.woodTap,
   ];
   warmSounds(essentialSfx);
   // every clip is ready before its scene; phones take the light cut, one after another

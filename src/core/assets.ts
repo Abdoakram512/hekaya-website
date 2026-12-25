@@ -127,7 +127,7 @@ export const ASSETS = {
       key: 'audio/scenes/key.mp3',
       headset: 'audio/scenes/headset.mp3',
       headsetSeal: 'audio/scenes/headset-seal.mp3',
-      stickerWood: 'audio/scenes/sticker-wood.mp3',
+      woodTap: 'audio/scenes/sticker-wood.mp3',
       filmBurn: 'audio/scenes/film-burn.mp3',
       shutterFreeze: 'audio/scenes/shutter-freeze.mp3',
     },

@@ -11,7 +11,6 @@ import { voices } from '../content/narration';
 import { letterbox, ripple } from '../core/film-ui';
 import { getLenis } from '../core/lenis';
 import { holdAutoPlay } from '../core/autoplay';
-import { addSticker } from '../core/state';
 import { cardCall, cardRepeat, cardWave, nourKitchen } from './art';
 
 type Help = 'مستقل' | 'بتلميح' | 'بمساعدة';
@@ -98,7 +97,7 @@ export function insideOutside(): Scene {
       const r = el.getBoundingClientRect();
       ripple(r.left + r.width / 2, r.top + r.height / 2, 3);
     }
-    play(ASSETS.audio.scene.stickerWood, 'chime', { volume: 0.7 });
+    play(ASSETS.audio.scene.woodTap, 'chime', { volume: 0.7 });
     setHelp(help === 'بتلميح' ? 'بتلميح' : 'مستقل');
     hint.textContent = '';
     goTo(B.putOn + 0.04);
@@ -109,7 +108,7 @@ export function insideOutside(): Scene {
     title: 'جوه وبرّه',
     vh: 6.5,
     chapter: true,
-    sounds: [ASSETS.audio.scene.nour, ASSETS.audio.scene.nourSolution, ASSETS.audio.scene.uiSelect, ASSETS.audio.scene.stickerWood],
+    sounds: [ASSETS.audio.scene.nour, ASSETS.audio.scene.nourSolution, ASSETS.audio.scene.uiSelect, ASSETS.audio.scene.woodTap],
     voice: voices.session(),
     preload() {
       problemClip.warm();
@@ -298,7 +297,6 @@ export function insideOutside(): Scene {
         const r = headView.getBoundingClientRect();
         ripple(r.left + r.width * 0.72, r.top + r.height * 0.4, 3);
         caption('ماما لفّت… وشافت الرسمة!', 2800);
-        addSticker('session-recorded');
       }
       problemClip.update(problemK, !solution && p >= B.play && p < B.pause);
       solutionClip.update(range(p, B.solution, B.done), solution && p < B.done);

@@ -673,9 +673,6 @@ body.reduced .pr-shot--nurse #bubble {
   color: var(--cream-dim);
   line-height: 2;
 }
-.tbc-stickers {
-  color: var(--gold-soft);
-}
 
 /* ===== Portrait phones & portrait tablets ===== */
 @media (max-aspect-ratio: 1/1) {

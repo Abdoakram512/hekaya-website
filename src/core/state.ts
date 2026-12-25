@@ -6,20 +6,13 @@ export const state = {
   soundOn: true,
   reducedMotion: false,
   currentScene: '' as string,
-  collectedStickers: [] as string[],
 };
 
 const listeners = new Set<Listener>();
-const stickerListeners = new Set<(id: string, count: number) => void>();
 
 export function onStateChange(fn: Listener): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
-}
-
-export function onStickerAdded(fn: (id: string, count: number) => void): () => void {
-  stickerListeners.add(fn);
-  return () => stickerListeners.delete(fn);
 }
 
 export function setState(patch: Partial<typeof state>): void {
@@ -28,12 +21,4 @@ export function setState(patch: Partial<typeof state>): void {
     document.body.dataset.scene = patch.currentScene;
   }
   listeners.forEach((fn) => fn());
-}
-
-export function addSticker(id: string): boolean {
-  if (state.collectedStickers.includes(id)) return false;
-  const next = [...state.collectedStickers, id];
-  setState({ collectedStickers: next });
-  stickerListeners.forEach((fn) => fn(id, next.length));
-  return true;
 }

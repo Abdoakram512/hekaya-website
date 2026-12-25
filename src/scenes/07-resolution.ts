@@ -9,7 +9,6 @@ import { clock, letterbox } from '../core/film-ui';
 import { frame, Glow } from '../core/frame';
 import { lens, type LensShot } from '../core/lens';
 import { signNarrator } from '../core/sign-narrator';
-import { addSticker } from '../core/state';
 import { voices } from '../content/narration';
 import { assemblyYard } from './art';
 
@@ -157,7 +156,6 @@ export function resolution(): Scene {
       gsap.set(callback, { opacity: range(p, 0.755, 0.79) });
       oldLine.style.setProperty('--strike', `${range(p, 0.83, 0.86) * 100}%`);
       gsap.set(newLine, { opacity: range(p, 0.86, 0.885), y: (1 - range(p, 0.86, 0.885)) * 12 });
-      if (crossed(0.87)) addSticker('visual-alert');
       lastP = p;
     },
   };

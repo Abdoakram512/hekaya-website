@@ -581,44 +581,6 @@ body.reduced .turn svg rect {
   border-color: var(--gold);
 }
 
-/* ===== Sticker Collector Toast ===== */
-.sticker-toast {
-  position: fixed;
-  top: calc(var(--letterbox) + 0.9rem);
-  left: 50%;
-  transform: translate(-50%, -18px);
-  z-index: calc(var(--z-ui) + 4);
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.5rem 1.05rem;
-  border-radius: 999px;
-  background: rgba(17, 14, 26, 0.92);
-  border: 1px solid rgba(242, 181, 68, 0.65);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  color: var(--cream);
-  font: 500 15px var(--font-body);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.35s var(--ease-film), transform 0.4s var(--ease-film);
-}
-.sticker-toast.is-on {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-.sticker-toast__star {
-  color: var(--gold);
-  font-size: 16px;
-}
-.sticker-toast em {
-  font-style: normal;
-  font-size: 13px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(242, 181, 68, 0.2);
-  color: var(--gold-soft);
-}
 
 /* Subtle cinema hold pulse when pauseScroll is holding a freeze beat */
 body.is-hold::after {
@@ -655,14 +617,15 @@ body.is-hold::after {
   top: calc(var(--letterbox) + 1rem);
   left: 1rem;
   z-index: var(--z-ui);
-  font: 500 18px var(--font-body);
+  /* large enough to be noticed; on a phone, as wide as the room beside the buttons allows */
+  font: 500 min(max(38px, 2.2vw + 22px), (100vw - 182px) / 5, 68px) / 1.3 var(--font-body);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
   color: var(--cream);
   direction: ltr;
   background: rgba(0, 0, 0, 0.55);
-  padding: 5px 10px;
-  border-radius: 6px;
+  padding: 0.28em 0.55em;
+  border-radius: 0.33em;
   opacity: 0;
   transition: opacity 0.5s;
 }
@@ -672,6 +635,13 @@ body.is-hold::after {
 .clock b {
   color: var(--alarm);
   font-weight: 600;
+}
+/* Arabic digits differ in width: each second keeps its own place, so the clock never shakes */
+.clock i {
+  display: inline-block;
+  width: 0.56em;
+  font-style: normal;
+  text-align: center;
 }
 
 /* ===== Debug ===== */
@@ -774,10 +744,5 @@ body.reduced .vhs {
   }
   .timeline__chapters-btn {
     display: inline-flex;
-  }
-  .sticker-toast {
-    top: calc(var(--letterbox) + 4.1rem);
-    font-size: 14px;
-    padding: 0.4rem 0.85rem;
   }
 }
